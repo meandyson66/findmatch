@@ -7,3 +7,5 @@ android/**/build/
 android/local.properties
 android/app/src/main/assets/
 *.apk
+dist-registration/
+server-data/

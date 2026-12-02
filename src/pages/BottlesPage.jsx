@@ -28,7 +28,7 @@ export function BottlesPage({ onOpenChat }) {
   const onReplySuccess = ({ simulated }) => {
     if (!activeId) return
     const chatId = unlockBottleChat(activeId, simulated)
-    setTimeout(() => onOpenChat?.(chatId), 300)
+    onOpenChat?.(chatId)
   }
 
   return (

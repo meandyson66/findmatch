@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AvatarReveal } from '../AvatarPortrait'
@@ -52,22 +51,19 @@ export function LevelCrisis({ partner, done, choice, onComplete, locked }) {
           ))}
         </div>
       ) : (
-        <motion.div className="space-y-2 p-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          <motion.div
+        <div className="space-y-2 p-3">
+          <div
             className="overflow-hidden rounded-lg border border-border-warm"
-            initial={{ opacity: 0.6 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 1.2 }}
           >
             <AvatarReveal
               src={partner.avatarUrl}
               gradient={partner.avatarGradient}
               alt={partner.nickname}
             />
-          </motion.div>
+          </div>
           <p className="text-xs text-parchment">{partner.level3.insight}</p>
           <p className="text-[10px] text-amber">照片 100% 高清显影</p>
-        </motion.div>
+        </div>
       )}
       {showVoucher && (
         <div className="border-t border-border-warm p-3">

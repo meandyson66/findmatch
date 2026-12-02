@@ -14,18 +14,27 @@ import { chatIdForRadar } from '../data/storage'
 import { getVipPerks } from '../data/vip'
 import { isIdentityVerified } from '../utils/identity'
 
+function normalizeSearch(value) {
+  return value.normalize('NFKC').toLowerCase().replace(/[–—]/g, '-')
+}
+
 function filterVipMembers(list, query) {
-  const q = query.trim().toLowerCase()
-  if (!q) return list
-  return list.filter((m) => {
-    const hay = `${m.nickname}${m.city ?? ''}${m.bio ?? ''}${m.id ?? ''}${
-      m.jobTitle ?? ''
-    }${m.tier?.name ?? ''}${m.gender ?? ''}`.toLowerCase()
-    return hay.includes(q)
+  const normalized = normalizeSearch(query).trim().replace(/(\d)\s+岁/g, '$1岁')
+  if (!normalized) return list
+  const terms = normalized.split(/[\s,，、/]+/).filter(Boolean)
+  return list.filter((member) => {
+    const searchable = normalizeSearch([
+      member.nickname, member.city, member.bio, member.id, member.jobTitle, member.tier?.name,
+      member.gender, member.income, member.education, member.age,
+    ].join(' '))
+    return terms.every((term) => {
+      const age = term.match(/^(\d{1,3})岁$/)
+      return age ? Number(age[1]) === member.age : searchable.includes(term)
+    })
   })
 }
 
-export function VipPage({ onOpenChat }) {
+export function VipPage({ onOpenChat, messagesEnabled }) {
   const {
     state,
     patch,
@@ -39,7 +48,6 @@ export function VipPage({ onOpenChat }) {
   const vipPerks = getVipPerks(state.user.vipTotalRecharge ?? 0)
   const [shuffleSeed, setShuffleSeed] = useState(() => Date.now())
   const [toast, setToast] = useState('')
-  const [refreshing, setRefreshing] = useState(false)
   const [profileMemberId, setProfileMemberId] = useState(null)
   const [quizOpen, setQuizOpen] = useState(false)
   const [targetId, setTargetId] = useState(null)
@@ -61,12 +69,8 @@ export function VipPage({ onOpenChat }) {
   }
 
   const reshuffle = () => {
-    setRefreshing(true)
     setShuffleSeed(Date.now())
-    setTimeout(() => {
-      setRefreshing(false)
-      showToast('已换一批会员')
-    }, 400)
+    showToast('已换一批会员')
   }
 
   const resolveProfile = (memberId) => {
@@ -120,7 +124,7 @@ export function VipPage({ onOpenChat }) {
       if (chatId) {
         showToast('至尊特权：已跳过默契测试')
         patch({ tab: 'messages' })
-        setTimeout(() => onOpenChat?.(chatId), 200)
+        onOpenChat?.(chatId)
       }
       return
     }
@@ -143,57 +147,63 @@ export function VipPage({ onOpenChat }) {
     }
     if (chatId) {
       patch({ tab: 'messages' })
-      setTimeout(() => onOpenChat?.(chatId), 200)
+      onOpenChat?.(chatId)
     }
     setTargetId(null)
   }
 
   return (
     <div className="relative flex h-full flex-col">
-      <header className="glass-bar shrink-0 border-b px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="flex items-center justify-between">
-          <h1 className="flex items-center gap-2 text-[17px] font-semibold text-momo-text">
-            <Crown className="h-5 w-5 text-amber-600" />
-            会员嘉宾
-          </h1>
-          <button
-            type="button"
-            onClick={reshuffle}
-            disabled={refreshing}
-            className="rounded-full p-1.5 text-momo-text active:bg-white/40 disabled:opacity-50"
-            title="换一批"
-          >
-            <RefreshCw className={`h-5 w-5 ${refreshing ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-        <p className="text-[10px] text-momo-sub">平台会员 · 点头像查看资料并沟通</p>
-        <div className="glass-input mt-2 flex items-center gap-2 px-3 py-2">
-          <Search className="h-4 w-4 shrink-0 text-momo-sub" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索昵称 / 城市 / ID号"
-            className="w-full bg-transparent text-sm text-momo-text outline-none placeholder:text-momo-sub"
-          />
-          {search && (
-            <button type="button" onClick={() => setSearch('')} className="text-momo-sub">
-              <X className="h-4 w-4" />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <header className="glass-bar border-b px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <div className="flex items-center justify-between">
+            <h1 className="flex items-center gap-2 text-[17px] font-semibold text-momo-text">
+              <Crown className="h-5 w-5 text-amber-600" />
+              会员嘉宾
+            </h1>
+            <button
+              type="button"
+              onClick={reshuffle}
+              className="rounded-full p-1.5 text-momo-text active:bg-white/40 disabled:opacity-50"
+              title="换一批"
+            >
+              <RefreshCw className="h-5 w-5" />
             </button>
-          )}
-        </div>
-      </header>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-        <div className="glass-panel mt-2 overflow-hidden px-2 py-1">
-          {filteredMembers.length === 0 ? (
-            <p className="px-3 py-10 text-center text-sm text-momo-sub">
-              {search.trim() ? '没有匹配的会员' : '暂无会员展示'}
+          </div>
+          <p className="text-[10px] text-momo-sub">平台会员 · 点头像查看资料并沟通</p>
+          <div className="glass-input mt-2 flex items-center gap-2 px-3 py-2">
+            <Search className="h-4 w-4 shrink-0 text-momo-sub" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="搜索会员"
+              placeholder="搜昵称、城市、ID、收入、学历、年龄"
+              className="w-full bg-transparent text-sm text-momo-text outline-none placeholder:text-momo-sub"
+            />
+            {search && (
+              <button type="button" onClick={() => setSearch('')} aria-label="清空关键词" className="text-momo-sub">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          {search.trim() && (
+            <p className="mt-1 text-[11px] text-momo-sub" aria-live="polite">
+              {filteredMembers.length} 位匹配会员
             </p>
-          ) : (
-            filteredMembers.map((m) => (
-              <VipMemberCard key={m.id} member={m} onPress={openProfile} />
-            ))
           )}
+        </header>
+        <div className="px-3 pb-4">
+          <div className="glass-panel mt-2 overflow-hidden px-2 py-1">
+            {filteredMembers.length === 0 ? (
+              <p className="px-3 py-10 text-center text-sm text-momo-sub">
+                {search.trim() ? '没有匹配的会员' : '暂无会员展示'}
+              </p>
+            ) : (
+              filteredMembers.map((m) => (
+                <VipMemberCard key={m.id} member={m} onPress={openProfile} />
+              ))
+            )}
+          </div>
         </div>
       </div>
 
@@ -207,10 +217,10 @@ export function VipPage({ onOpenChat }) {
         user={profileUser}
         open={Boolean(profileMemberId && profileUser)}
         onClose={() => setProfileMemberId(null)}
-        onGreet={() => {
+        onGreet={messagesEnabled ? () => {
           if (activeMember) greet(activeMember)
           else if (greetProfileId) greet(greetProfileId)
-        }}
+        } : undefined}
         isFollowing={profileFollowing}
         onToggleFollow={() => {
           if (!greetProfileId) return
@@ -222,7 +232,7 @@ export function VipPage({ onOpenChat }) {
       />
 
       <SoulQuizModal
-        open={quizOpen}
+        open={messagesEnabled && quizOpen}
         profile={target}
         onClose={() => {
           setQuizOpen(false)

@@ -10,9 +10,10 @@ const TYPE_META = {
   voice: { title: '发语音', icon: Mic },
 }
 
-export function FeedPublishSheet({ open, boardLabel, mediaType, onClose, onSubmit }) {
+export function FeedPublishSheet({ open, boardLabel, mediaType, onClose, onSubmit, busy = false, online = false }) {
   const [text, setText] = useState('')
   const [preview, setPreview] = useState(null)
+  const [mediaFile, setMediaFile] = useState(null)
   const [mediaUrl, setMediaUrl] = useState(null)
   const [mediaPoster, setMediaPoster] = useState(null)
   const [recording, setRecording] = useState(false)
@@ -23,6 +24,8 @@ export function FeedPublishSheet({ open, boardLabel, mediaType, onClose, onSubmi
   useEffect(() => {
     if (!open) {
       setText('')
+      clearInterval(recordTimer.current)
+      setMediaFile(null)
       setPreview(null)
       setMediaUrl(null)
       setMediaPoster(null)
@@ -33,11 +36,23 @@ export function FeedPublishSheet({ open, boardLabel, mediaType, onClose, onSubmi
 
   useEffect(() => () => clearInterval(recordTimer.current), [])
 
+  useEffect(() => {
+    if (!online || !preview?.startsWith('blob:')) return undefined
+    return () => URL.revokeObjectURL(preview)
+  }, [preview, online])
+
   if (!mediaType) return null
   const meta = TYPE_META[mediaType]
 
   const readImage = (file) => {
     if (!file) return
+    if (online) {
+      setMediaFile(file)
+      const url = URL.createObjectURL(file)
+      setPreview(url)
+      setMediaUrl(url)
+      return
+    }
     if (file.size > 900_000) {
       window.alert?.('图片过大，演示版请选用 900KB 以内的图片')
       return
@@ -53,6 +68,7 @@ export function FeedPublishSheet({ open, boardLabel, mediaType, onClose, onSubmi
 
   const readVideo = (file) => {
     if (!file) return
+    if (online) setMediaFile(file)
     const url = URL.createObjectURL(file)
     setMediaUrl(url)
     setMediaPoster(null)
@@ -100,7 +116,7 @@ export function FeedPublishSheet({ open, boardLabel, mediaType, onClose, onSubmi
         voiceSec: sec,
       }
     }
-    onSubmit?.(payload)
+    onSubmit?.(online ? { ...payload, file: mediaFile } : payload)
   }
 
   return (
@@ -119,6 +135,7 @@ export function FeedPublishSheet({ open, boardLabel, mediaType, onClose, onSubmi
           <div>
             <p className="mb-1 text-[11px] text-momo-sub">配文（可选）</p>
             <textarea
+              maxLength={1000}
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={
@@ -216,6 +233,7 @@ export function FeedPublishSheet({ open, boardLabel, mediaType, onClose, onSubmi
         <button
           type="button"
           onClick={handleSubmit}
+          disabled={busy}
           className="glass-primary-btn w-full rounded-xl py-3 text-sm font-medium"
         >
           发布到{boardLabel}

@@ -37,7 +37,6 @@ export function LabPage() {
               gradient={partner.avatarGradient}
               blurPx={blur}
               alt={partner.nickname}
-              transitionDuration={1.65}
               className="h-full w-full"
             />
           </div>

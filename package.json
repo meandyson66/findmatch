@@ -5,6 +5,8 @@
   "version": "0.1.20",
   "type": "module",
   "scripts": {
+    "build:registration": "vite build --mode registration",
+    "start:registration": "node server/accounts.mjs",
     "dev": "vite",
     "build": "vite build",
     "build:android": "vite build --mode android",

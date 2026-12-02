@@ -1,6 +1,6 @@
-import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
+import { motion, useMotionValue } from 'framer-motion'
 import { MapPin, Sparkles } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { AvatarPortrait } from '../components/AvatarPortrait'
 import { LongPressPolaroid } from '../components/LongPressPolaroid'
 import { VinylWave } from '../components/VinylWave'
@@ -11,21 +11,15 @@ export function DiscoverPage() {
   const { state, patch, matchProfile, profiles } = useApp()
   const index = state.discoverIndex % profiles.length
   const profile = profiles[index]
-  const [dragDir, setDragDir] = useState(0)
   const x = useMotionValue(0)
-  const rotate = useTransform(x, [-160, 160], [-8, 8])
   const audio = useAmbientAudio(profile.ambientType)
 
   useEffect(() => () => audio.stop(), [profile.id, audio.stop])
 
-  const nextCard = (dir) => {
-    setDragDir(dir)
-    setTimeout(() => {
-      patch({ discoverIndex: (index + 1) % profiles.length })
-      setDragDir(0)
-      x.set(0)
-      audio.stop?.()
-    }, 180)
+  const nextCard = () => {
+    patch({ discoverIndex: (index + 1) % profiles.length })
+    x.set(0)
+    audio.stop()
   }
 
   return (
@@ -33,19 +27,18 @@ export function DiscoverPage() {
       <p className="mb-3 text-center text-[11px] text-warm-gray">左右滑动换片 · 长按冲印开启 48h 同频</p>
 
       <div className="relative mx-auto w-full max-w-[340px] flex-1">
-        <AnimatePresence mode="wait">
+        <>
           <motion.article
             key={profile.id}
-            style={{ x, rotate }}
+            style={{ x }}
             drag="x"
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.35}
+            dragMomentum={false}
+            dragTransition={{ bounceStiffness: 100000, bounceDamping: 10000 }}
             onDragEnd={(_, info) => {
-              if (info.offset.x > 90) nextCard(1)
-              else if (info.offset.x < -90) nextCard(-1)
+              if (Math.abs(info.offset.x) > 90) nextCard()
             }}
-            initial={{ opacity: 0, x: dragDir * 40 }}
-            animate={{ opacity: 1, x: 0 }}
             className="overflow-hidden rounded-2xl border border-border-warm bg-walnut shadow-lg"
           >
             <div className="relative h-52">
@@ -57,8 +50,7 @@ export function DiscoverPage() {
                 className="h-full w-full"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-walnut via-walnut/30 to-transparent" />
-              <div className="film-grain absolute inset-0" />
-              <motion.div
+              <div
                 className="absolute inset-0 border border-white/5"
                 style={{ boxShadow: 'inset 0 0 40px rgba(0,0,0,0.45)' }}
               />
@@ -96,11 +88,10 @@ export function DiscoverPage() {
                 label={profile.ambient}
                 playing={audio.playing}
                 onToggle={audio.toggle}
-                level={audio.level}
               />
             </div>
           </motion.article>
-        </AnimatePresence>
+        </>
       </div>
 
       <div className="mt-4">

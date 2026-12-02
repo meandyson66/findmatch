@@ -117,7 +117,7 @@ export function MessagesPage({ onOpenChat }) {
         onClick={openNotices}
         className="glass-row flex shrink-0 items-center gap-3 px-3 py-3 text-left"
       >
-        <div className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-white/50 bg-white/55 shadow-glass-sm backdrop-blur-xl">
+        <div className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-white/50 bg-white/55 shadow-glass-sm">
           <Bell className="h-5 w-5 text-amber-500" />
           {systemUnread > 0 && (
             <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] text-white">

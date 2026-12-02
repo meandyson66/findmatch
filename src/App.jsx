@@ -1,5 +1,4 @@
-import { AnimatePresence } from 'framer-motion'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BottomNav } from './components/BottomNav'
 import { MainTabPager } from './components/nav/MainTabPager'
 import { ChatRoom } from './components/chat/ChatRoom'
@@ -11,10 +10,16 @@ import { MessagesPage } from './pages/MessagesPage'
 import { MePage } from './pages/MePage'
 import { VipPage } from './pages/VipPage'
 import { AppUpdateBanner, AppUpdateSheet } from './components/me/AppUpdateSheet'
+import { TABS } from './components/nav/tabConfig'
+import { useLocalFeatures } from './hooks/useLocalFeatures'
 import { useAppUpdate } from './hooks/useAppUpdate'
 
 export default function App() {
   const { state, patch } = useApp()
+  const features = useLocalFeatures()
+  const tabs = useMemo(() => TABS.filter(({ id }) => !['vip', 'matchmaker', 'messages'].includes(id) || features[id]),
+    [features.vip, features.matchmaker, features.messages])
+  const tab = tabs.some(({ id }) => id === state.tab) ? state.tab : 'home'
   const [chatId, setChatId] = useState(null)
   const [chatBoot, setChatBoot] = useState(null)
   const {
@@ -28,7 +33,19 @@ export default function App() {
     showBanner,
   } = useAppUpdate()
 
+  useEffect(() => {
+    if (tab !== state.tab) patch({ tab })
+  }, [tab, state.tab, patch])
+
+  useEffect(() => {
+    if (!features.messages) {
+      setChatId(null)
+      setChatBoot(null)
+    }
+  }, [features.messages])
+
   const openChat = (id, boot) => {
+    if (!features.messages) return
     setChatId(id)
     setChatBoot(boot ?? null)
   }
@@ -48,13 +65,14 @@ export default function App() {
             onDismiss={dismiss}
           />
         )}
-        <MainTabPager tab={state.tab}>
-          {state.tab === 'home' && <HomePage onOpenChat={openChat} />}
-          {state.tab === 'vip' && <VipPage onOpenChat={openChat} />}
-          {state.tab === 'matchmaker' && <MatchmakerPage onOpenChat={openChat} />}
-          {state.tab === 'messages' && <MessagesPage onOpenChat={openChat} />}
-          {state.tab === 'me' && (
+        <MainTabPager tab={tab}>
+          {tab === 'home' && <HomePage features={features} onOpenChat={openChat} />}
+          {tab === 'vip' && <VipPage onOpenChat={openChat} messagesEnabled={features.messages} />}
+          {tab === 'matchmaker' && <MatchmakerPage features={features} onOpenChat={openChat} />}
+          {tab === 'messages' && <MessagesPage onOpenChat={openChat} />}
+          {tab === 'me' && (
             <MePage
+              features={features}
               onOpenChat={openChat}
               onCheckUpdate={() => checkForUpdate({ openSheetOnNew: true })}
               updateChecking={checking}
@@ -62,17 +80,18 @@ export default function App() {
             />
           )}
         </MainTabPager>
-        {!chatId && <BottomNav />}
-        <AnimatePresence>
-          {chatId && (
+        {(!chatId || !features.messages) && <BottomNav key={tabs.map(({ id }) => id).join(",")} tabs={tabs} committedId={tab} />}
+        <>
+          {chatId && features.messages && (
             <ChatRoom
+              features={features}
               chatId={chatId}
               boot={chatBoot}
               onBootConsumed={() => setChatBoot(null)}
               onClose={closeChat}
             />
           )}
-        </AnimatePresence>
+        </>
         <AppUpdateSheet
           open={sheetOpen}
           remote={remote}

@@ -3,7 +3,7 @@ import { NEARBY_USERS } from '../data/mockData'
 import { findVipMemberProfile } from '../data/vipMembers'
 import { RECHARGE_PACKAGES, getVipPerks } from '../data/vip'
 import { MATCHMAKERS } from '../data/matchmakers'
-import { chatIdForMatchmaker, chatIdForRadar, loadState, resetState, saveState } from '../data/storage'
+import { chatIdForMatchmaker, chatIdForRadar, loadState, resetState, saveState, STORAGE_KEY } from '../data/storage'
 import { RealNameVerifySheet } from '../components/me/RealNameVerifySheet'
 import { isIdentityVerified } from '../utils/identity'
 
@@ -13,23 +13,31 @@ function newId() {
   return globalThis.crypto?.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-export function AppProvider({ children }) {
-  const [state, setState] = useState(() => loadState())
+export function AppProvider({ children, account }) {
+  const storageKey = account ? `${STORAGE_KEY}-account-${account.id}` : STORAGE_KEY
+  const setAccountName = (next) => account
+    ? { ...next, user: { ...next.user, nickname: account.name } }
+    : next
+  const [state, setState] = useState(() => setAccountName(loadState(storageKey)))
   const [realNameSheetOpen, setRealNameSheetOpen] = useState(false)
 
   useEffect(() => {
-    saveState(state)
-  }, [state])
+    saveState(state, storageKey)
+  }, [state, storageKey])
 
   const patch = useCallback((partial) => {
     setState((s) => ({ ...s, ...partial }))
   }, [])
 
   const resetDemo = useCallback(() => {
-    setState(resetState())
-  }, [])
+    const next = resetState(storageKey)
+    setState(account ? { ...next, user: { ...next.user, nickname: account.name } } : next)
+  }, [account, storageKey])
 
-  const openRealNameVerify = useCallback(() => setRealNameSheetOpen(true), [])
+  const openRealNameVerify = useCallback(() => {
+    if (account) window.alert('本轮内测暂未开通身份证核验，请勿提交证件信息。')
+    else setRealNameSheetOpen(true)
+  }, [account])
   const closeRealNameVerify = useCallback(() => setRealNameSheetOpen(false), [])
 
   const submitRealNameVerification = useCallback((payload) => {

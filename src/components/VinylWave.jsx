@@ -1,7 +1,6 @@
-import { motion } from 'framer-motion'
 import { Pause, Play } from 'lucide-react'
 
-export function VinylWave({ label, playing, onToggle, level }) {
+export function VinylWave({ label, playing, onToggle }) {
   const bars = Array.from({ length: 24 }, (_, i) => i)
 
   return (
@@ -17,13 +16,12 @@ export function VinylWave({ label, playing, onToggle, level }) {
         <p className="truncate text-[11px] text-warm-gray">声音名片 · {label}</p>
         <div className="mt-1 flex h-6 items-end gap-[2px]">
           {bars.map((i) => (
-            <motion.span
+            <span
               key={i}
               className="w-[3px] rounded-full bg-amber/80"
-              animate={{
-                height: playing ? 4 + level * (8 + (i % 5) * 3) * (0.6 + (i % 7) / 10) : 4,
+              style={{
+                height: playing ? 4 + (8 + (i % 5) * 3) * (0.6 + (i % 7) / 10) : 4,
               }}
-              transition={{ duration: 0.12 }}
             />
           ))}
         </div>

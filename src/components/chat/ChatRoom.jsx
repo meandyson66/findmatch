@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronLeft, Phone, ShieldAlert, Sparkles, Video } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { EMOJI_PICKS } from '../../data/mockData'
@@ -10,7 +9,7 @@ import { useApp } from '../../context/AppContext'
 import { isIdentityVerified } from '../../utils/identity'
 import { MatchmakerVideoCall } from '../matchmaker/MatchmakerVideoCall'
 
-export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
+export function ChatRoom({ chatId, onClose, boot, onBootConsumed, features }) {
   const {
     state,
     sendMessage,
@@ -30,6 +29,9 @@ export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
   const [input, setInput] = useState('')
   const [suggestions, setSuggestions] = useState(null)
   const [callMode, setCallMode] = useState(null)
+  const voiceEnabled = features.matchmaker && features.matchmakerVoice
+  const videoEnabled = features.matchmaker && features.matchmakerVideo
+  const activeCall = callMode === 'voice' ? voiceEnabled : callMode === 'video' && videoEnabled
   const bottomRef = useRef(null)
 
   const theirTags = partner?.soulTags ?? ['交友', '聊天']
@@ -39,14 +41,15 @@ export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
   }, [chatId, markChatRead])
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    bottomRef.current?.scrollIntoView({ behavior: 'instant' })
   }, [chat?.messages?.length])
 
   useEffect(() => {
     if (!boot?.openVideo || !isMatchmaker) return
-    setCallMode(boot.videoMode ?? 'video')
+    const mode = boot.videoMode ?? 'video'
+    if (mode === 'voice' ? voiceEnabled : videoEnabled) setCallMode(mode)
     onBootConsumed?.()
-  }, [boot, isMatchmaker, onBootConsumed])
+  }, [boot, isMatchmaker, onBootConsumed, voiceEnabled, videoEnabled])
 
   if (!chat) return null
 
@@ -83,15 +86,11 @@ export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
 
   const roomClass = isMatchmaker
     ? 'chat-sakura-room absolute inset-0 z-40 flex flex-col'
-    : 'absolute inset-0 z-40 flex flex-col bg-slate-950/55 backdrop-blur-md'
+    : 'absolute inset-0 z-40 flex flex-col bg-slate-950/55'
 
   return (
-    <motion.div
+    <div
       className={roomClass}
-      initial={{ x: '100%' }}
-      animate={{ x: 0 }}
-      exit={{ x: '100%' }}
-      transition={{ type: 'spring', stiffness: 320, damping: 32 }}
     >
       <header
         className={
@@ -123,36 +122,40 @@ export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
         </div>
         {isMatchmaker ? (
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setCallMode('voice')}
-              className="chat-sakura-tool-btn"
-              title="樱花语音"
-            >
-              <Phone className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCallMode('video')}
-              className="chat-sakura-tool-btn chat-sakura-tool-btn-primary"
-              title="视频"
-            >
-              <Video className="h-4 w-4" />
-            </button>
+            {voiceEnabled && (
+              <button
+                type="button"
+                onClick={() => setCallMode('voice')}
+                className="chat-sakura-tool-btn"
+                title="樱花语音"
+              >
+                <Phone className="h-4 w-4" />
+              </button>
+            )}
+            {videoEnabled && (
+              <button
+                type="button"
+                onClick={() => setCallMode('video')}
+                className="chat-sakura-tool-btn chat-sakura-tool-btn-primary"
+                title="视频"
+              >
+                <Video className="h-4 w-4" />
+              </button>
+            )}
           </div>
-        ) : (
+        ) : features.icebreakers && (
           <button
             type="button"
             onClick={runIcebreaker}
             disabled={!canChat}
-            className="flex items-center gap-1 rounded-full border border-white/55 bg-white/45 px-2.5 py-1 text-[10px] text-momo-dark backdrop-blur-md disabled:opacity-40"
+            className="flex items-center gap-1 rounded-full border border-white/55 bg-white/45 px-2.5 py-1 text-[10px] text-momo-dark disabled:opacity-40"
           >
             <Sparkles className="h-3.5 w-3.5" />
             开场助手
           </button>
         )}
       </header>
-      {isMatchmaker && (
+      {isMatchmaker && features.icebreakers && (
         <button
           type="button"
           onClick={runIcebreaker}
@@ -161,7 +164,7 @@ export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
         >
           <Sparkles className="h-4 w-4 text-pink-500" />
           <span className="flex-1 text-[11px] text-rose-950/85">
-            点「开场助手」快速填充樱花问候，或右上角进入演示视频房
+            点「开场助手」快速填写问候
           </span>
           <span className="shrink-0 text-[10px] font-medium text-rose-700">开场助手</span>
         </button>
@@ -197,10 +200,8 @@ export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
           const bubbleMine = isMatchmaker ? 'chat-sakura-bubble-me' : 'glass-primary-btn'
           const bubbleThem = isMatchmaker ? 'chat-sakura-bubble-them' : 'glass-bubble-them'
           return (
-            <motion.div
+            <div
               key={m.id}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
               className={`flex ${mine ? 'justify-end' : 'justify-start'}`}
             >
               <div
@@ -210,17 +211,14 @@ export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
               >
                 {m.text}
               </div>
-            </motion.div>
+            </div>
           )
         })}
         <div ref={bottomRef} />
       </div>
-      <AnimatePresence>
-        {suggestions && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
+      <>
+        {features.icebreakers && suggestions && (
+          <div
             className={
               isMatchmaker
                 ? 'chat-sakura-suggestions shrink-0 border-t px-3 py-2'
@@ -247,9 +245,9 @@ export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
                 {line}
               </button>
             ))}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </>
       <div
         className={
           isMatchmaker
@@ -266,7 +264,7 @@ export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
                   key={e}
                   type="button"
                   onClick={() => send(e)}
-                  className="shrink-0 rounded-lg bg-white/35 px-1.5 py-1 text-lg backdrop-blur-sm"
+                  className="shrink-0 rounded-lg bg-white/35 px-1.5 py-1 text-lg"
                 >
                   {e}
                 </button>
@@ -316,15 +314,15 @@ export function ChatRoom({ chatId, onClose, boot, onBootConsumed }) {
         )}
       </div>
 
-      <AnimatePresence>
-        {callMode && matchmaker && (
+      <>
+        {activeCall && matchmaker && (
           <MatchmakerVideoCall
             matchmaker={matchmaker}
             mode={callMode}
             onClose={() => setCallMode(null)}
           />
         )}
-      </AnimatePresence>
-    </motion.div>
+      </>
+    </div>
   )
 }

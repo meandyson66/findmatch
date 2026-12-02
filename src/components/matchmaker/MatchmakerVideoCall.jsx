@@ -1,17 +1,6 @@
-import { motion } from 'framer-motion'
 import { Mic, MicOff, PhoneOff, Sparkles, Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MomoAvatar } from '../MomoAvatar'
-
-function SakuraPetals() {
-  return (
-    <div className="sakura-petals-layer pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      {Array.from({ length: 14 }, (_, i) => (
-        <span key={i} className="sakura-petal" style={{ '--i': i }} />
-      ))}
-    </div>
-  )
-}
 
 function formatDuration(totalSec) {
   const m = Math.floor(totalSec / 60)
@@ -34,13 +23,9 @@ export function MatchmakerVideoCall({ matchmaker, mode = 'video', onClose }) {
   const isVideo = mode === 'video' && cameraOn
 
   return (
-    <motion.div
+    <div
       className="sakura-call-screen absolute inset-0 z-[80] flex flex-col"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
     >
-      <SakuraPetals />
       <div
         className="pointer-events-none absolute inset-0 opacity-90"
         style={{
@@ -57,7 +42,7 @@ export function MatchmakerVideoCall({ matchmaker, mode = 'video', onClose }) {
           </p>
           <p className="truncate text-[15px] font-semibold text-rose-950">{matchmaker?.name}</p>
         </div>
-        <span className="rounded-full border border-white/70 bg-white/55 px-2.5 py-1 text-[11px] font-medium tabular-nums text-rose-900 backdrop-blur-md">
+        <span className="rounded-full border border-white/70 bg-white/55 px-2.5 py-1 text-[11px] font-medium tabular-nums text-rose-900">
           {formatDuration(secs)}
         </span>
       </header>
@@ -140,6 +125,6 @@ export function MatchmakerVideoCall({ matchmaker, mode = 'video', onClose }) {
           挂断后返回私信，可继续文字沟通
         </p>
       </div>
-    </motion.div>
+    </div>
   )
 }

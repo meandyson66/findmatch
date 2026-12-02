@@ -1,6 +1,7 @@
 import { Cherry, HeartHandshake } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { MatchmakerDropletCard } from '../components/matchmaker/MatchmakerDropletCard'
+import { MatchmakerLive } from '../components/matchmaker/MatchmakerLive'
 import { MATCHMAKERS } from '../data/matchmakers'
 import { getVipPerks, resolveVipLevel } from '../data/vip'
 import { useApp } from '../context/AppContext'
@@ -22,7 +23,8 @@ function saveBooking(entry) {
   return list
 }
 
-export function MatchmakerPage({ onOpenChat }) {
+export function MatchmakerPage({ onOpenChat, features }) {
+  const { live, liveChat, liveVideo, messages, matchmakerVoice, matchmakerVideo } = features
   const { state, patch, ensureMatchmakerChat } = useApp()
   const u = state.user
   const vipLevel = resolveVipLevel(u.vipTotalRecharge ?? 0)
@@ -56,7 +58,7 @@ export function MatchmakerPage({ onOpenChat }) {
     }
     setBookings(saveBooking(entry))
     patch({ tab: 'messages' })
-    setTimeout(() => onOpenChat?.(chatId, boot), 80)
+    onOpenChat?.(chatId, boot)
   }
 
   return (
@@ -73,15 +75,16 @@ export function MatchmakerPage({ onOpenChat }) {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-2">
+        {live && <MatchmakerLive host={MATCHMAKERS[0]} viewerName={u.nickname} chatEnabled={liveChat} videoEnabled={liveVideo} />}
         {MATCHMAKERS.map((m, i) => (
           <MatchmakerDropletCard
             key={m.id}
             matchmaker={m}
             index={i}
             locked={!canBook(m)}
-            onMessage={() => openMatchmaker(m)}
-            onVideo={() => openMatchmaker(m, { openVideo: true, videoMode: 'video' })}
-            onVoice={() => openMatchmaker(m, { openVideo: true, videoMode: 'voice' })}
+            onMessage={messages ? () => openMatchmaker(m) : undefined}
+            onVideo={messages && matchmakerVideo ? () => openMatchmaker(m, { openVideo: true, videoMode: 'video' }) : undefined}
+            onVoice={messages && matchmakerVoice ? () => openMatchmaker(m, { openVideo: true, videoMode: 'voice' }) : undefined}
           />
         ))}
 

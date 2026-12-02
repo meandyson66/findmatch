@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { Award, Radar } from 'lucide-react'
 import { useState } from 'react'
 import { BADGE_DEFS } from '../data/mockData'
@@ -42,10 +41,8 @@ export function DarkroomPage({ onOpenChat }) {
       <p className="text-xs text-mist">我的暗房</p>
       <p className="text-sm text-parchment">拍立得档案 · 霓虹徽章 · 雷达设置</p>
 
-      <motion.div
+      <div
         className="glass-card mt-4 rounded-2xl p-4"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
       >
         <div className="flex gap-3">
           <AvatarGlow nickname={state.user.nickname} accent="#A855F7" size={72} />
@@ -65,7 +62,7 @@ export function DarkroomPage({ onOpenChat }) {
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
 
       <section className="mt-5">
         <h3 className="mb-2 flex items-center gap-1 text-xs font-medium text-parchment">
@@ -76,18 +73,17 @@ export function DarkroomPage({ onOpenChat }) {
           {BADGE_DEFS.map((b) => {
             const on = state.badgesEarned.includes(b.id)
             return (
-              <motion.div
+              <div
                 key={b.id}
                 className={`rounded-xl border px-3 py-2 ${
                   on
                     ? 'border-neon/50 bg-neon/10 shadow-[0_0_16px_rgba(168,85,247,0.25)]'
                     : 'border-glass-border bg-obsidian/50 opacity-45'
                 }`}
-                whileHover={on ? { scale: 1.02 } : {}}
               >
                 <p className="text-xs font-medium text-parchment">{b.name}</p>
                 <p className="text-[10px] text-mist">{b.desc}</p>
-              </motion.div>
+              </div>
             )
           })}
         </div>
@@ -124,12 +120,12 @@ export function DarkroomPage({ onOpenChat }) {
             <button
               type="button"
               onClick={() => updateUser({ radarOn: !state.user.radarOn })}
-              className={`h-7 w-12 rounded-full p-0.5 transition ${
+              className={`h-7 w-12 rounded-full p-0.5 ${
                 state.user.radarOn ? 'bg-mint' : 'bg-mist/30'
               }`}
             >
               <span
-                className={`block h-6 w-6 rounded-full bg-parchment shadow transition ${
+                className={`block h-6 w-6 rounded-full bg-parchment shadow ${
                   state.user.radarOn ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />

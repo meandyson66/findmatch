@@ -18,22 +18,6 @@ export function useAmbientAudio(ambientType) {
   const ctxRef = useRef(null)
   const nodesRef = useRef(null)
   const [playing, setPlaying] = useState(false)
-  const [level, setLevel] = useState(0)
-
-  useEffect(() => {
-    let raf
-    const tick = () => {
-      if (playing) {
-        setLevel(0.35 + Math.random() * 0.65)
-      } else {
-        setLevel((l) => l * 0.85)
-      }
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [playing])
-
   const stop = useCallback(() => {
     if (nodesRef.current) {
       try {
@@ -79,5 +63,5 @@ export function useAmbientAudio(ambientType) {
 
   useEffect(() => () => stop(), [stop])
 
-  return { playing, toggle, stop, level }
+  return { playing, toggle, stop }
 }

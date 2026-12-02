@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 
@@ -41,7 +40,7 @@ export function LevelSoul({ partner, done, choice, onComplete }) {
               type="button"
               disabled={!!pending}
               onClick={() => pick(opt.id)}
-              className={`w-full rounded-lg border px-3 py-2.5 text-left text-sm transition ${
+              className={`w-full rounded-lg border px-3 py-2.5 text-left text-sm ${
                 pending === opt.id
                   ? 'border-amber bg-amber/10 text-parchment'
                   : 'border-border-warm text-warm-gray hover:border-amber/50'
@@ -51,11 +50,11 @@ export function LevelSoul({ partner, done, choice, onComplete }) {
             </button>
           ))}
           {pending && (
-            <p className="animate-pulse text-center text-[11px] text-warm-gray">显影中…</p>
+            <p className="text-center text-[11px] text-warm-gray">显影中…</p>
           )}
         </div>
       ) : (
-        <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} className="px-3 py-2">
+        <div className="px-3 py-2">
           <div className="rounded-lg border border-dashed border-ice-blue/40 bg-charcoal/50 px-3 py-2">
             <p className="text-[10px] text-ice-blue">纪念票根</p>
             <p className="mt-1 text-xs text-parchment">{partner.level1.insight}</p>
@@ -63,17 +62,15 @@ export function LevelSoul({ partner, done, choice, onComplete }) {
               你的选择：{partner.level1.options.find((o) => o.id === choice)?.text}
             </p>
           </div>
-        </motion.div>
+        </div>
       )}
       {reveal && !collapsed && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
+        <div
           className="border-t border-border-warm bg-charcoal/40 px-3 py-2 text-xs text-parchment"
         >
           {partner.level1.insight}
           <span className="ml-2 text-amber">照片 40%</span>
-        </motion.div>
+        </div>
       )}
     </section>
   )

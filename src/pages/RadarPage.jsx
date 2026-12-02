@@ -1,4 +1,3 @@
-import { AnimatePresence } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { chatIdForRadar } from '../data/storage'
 import { ProfileSheet } from '../components/radar/ProfileSheet'
@@ -48,7 +47,7 @@ export function RadarPage({ onOpenChat }) {
           onSelect={(id) => setSelectedId((cur) => (cur === id ? cur : id))}
         />
       </div>
-      <AnimatePresence>
+      <>
         {profile && (
           <ProfileSheet
             key={profile.id}
@@ -58,7 +57,7 @@ export function RadarPage({ onOpenChat }) {
             onOpenChat={() => onOpenChat?.(chatIdForRadar(profile.id))}
           />
         )}
-      </AnimatePresence>
+      </>
       <SoulQuizModal
         open={quizOpen}
         profile={profile}

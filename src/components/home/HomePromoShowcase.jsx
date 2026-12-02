@@ -1,7 +1,9 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronLeft, ChevronRight, Megaphone, Pause, Play } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { loadHomePromos } from '../../data/homePromos'
+import { useEffect, useRef, useState } from 'react'
+import { accountApi } from '../../data/accountApi'
+import { DEFAULT_HOME_PROMOS, loadHomePromos, PROMO_STORAGE_KEY } from '../../data/homePromos'
+
+const ROTATION_DELAY_MS = 3000
 
 function slideBg(item) {
   const [a, b] = item.accent ?? ['#5B8FB9', '#3EB575']
@@ -9,50 +11,91 @@ function slideBg(item) {
 }
 
 export function HomePromoShowcase({ onNavigate, onToast }) {
-  const items = loadHomePromos()
+  const online = import.meta.env.VITE_REAL_ACCOUNTS === '1'
+  const [items, setItems] = useState(() => online ? [] : loadHomePromos())
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [videoPlaying, setVideoPlaying] = useState(false)
   const videoRef = useRef(null)
   const item = items[index] ?? items[0]
-  const [a, b] = item?.accent ?? ['#5B8FB9', '#3EB575']
-
-  const captionTrack = useMemo(() => [...items, ...items], [items])
-
-  const go = useCallback(
-    (delta) => {
-      setVideoPlaying(false)
-      setIndex((i) => (i + delta + items.length) % items.length)
-    },
-    [items.length]
-  )
-
-  useEffect(() => {
-    if (paused || items.length < 2 || item?.type === 'video') return undefined
-    const t = setInterval(() => go(1), 5000)
-    return () => clearInterval(t)
-  }, [paused, items.length, item?.type, go])
-
-  useEffect(() => {
+  const selectSlide = (nextIndex) => {
+    if (index === nextIndex) return
     setVideoPlaying(false)
-  }, [index])
+    setIndex(nextIndex)
+  }
+  const go = (delta) => selectSlide((index + delta + items.length) % items.length)
+
+  useEffect(() => {
+    if (online) {
+      let active = true
+      let last = ''
+      const fetchPromos = () => accountApi('config').then(({ promos }) => {
+        const entries = (promos ?? DEFAULT_HOME_PROMOS).filter((entry) => !entry.hidden)
+        const signature = JSON.stringify(entries)
+        if (!active || signature === last) return
+        last = signature
+        setItems(entries)
+        setIndex(0)
+        setVideoPlaying(false)
+      }).catch(() => {})
+      fetchPromos()
+      window.addEventListener('focus', fetchPromos)
+      return () => {
+        active = false
+        window.removeEventListener('focus', fetchPromos)
+      }
+    }
+    const refresh = (event) => {
+      if (event.key !== null && event.key !== PROMO_STORAGE_KEY) return
+      setItems(loadHomePromos())
+      setIndex(0)
+      setVideoPlaying(false)
+    }
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [online])
+
+  useEffect(() => {
+    if (paused || videoPlaying || items.length < 2) return undefined
+
+    let timer
+    const schedule = () => {
+      window.clearTimeout(timer)
+      if (!document.hidden) {
+        timer = window.setTimeout(() => {
+          setIndex((current) => (current + 1) % items.length)
+        }, ROTATION_DELAY_MS)
+      }
+    }
+
+    schedule()
+    document.addEventListener('visibilitychange', schedule)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', schedule)
+    }
+  }, [index, items, paused, videoPlaying])
 
   if (!item) return null
 
   const handleAction = () => {
     if (item.type === 'video') {
       if (item.videoSrc && videoRef.current) {
+        const video = videoRef.current
         if (videoPlaying) {
-          videoRef.current.pause()
+          video.pause()
           setVideoPlaying(false)
         } else {
-          videoRef.current.play().catch(() => onToast?.('演示环境暂无视频文件，可配置 videoSrc'))
           setVideoPlaying(true)
+          video.play().catch(() => {
+            if (videoRef.current !== video) return
+            setVideoPlaying(false)
+            onToast?.('视频暂时无法播放')
+          })
         }
         return
       }
       onToast?.('视频位已预留：在 homePromos 配置 videoSrc 即可播放')
-      setVideoPlaying((v) => !v)
       return
     }
     if (item.action?.tab) onNavigate?.(item.action.tab)
@@ -67,45 +110,26 @@ export function HomePromoShowcase({ onNavigate, onToast }) {
           <Megaphone className="h-3 w-3" />
           焦点展示
         </p>
-        <button
-          type="button"
-          onClick={() => setPaused((p) => !p)}
-          className="flex items-center gap-0.5 text-[10px] text-momo-sub"
-        >
-          {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-          {paused ? '继续轮播' : '暂停'}
-        </button>
+        {items.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setPaused((current) => !current)}
+            className="flex items-center gap-1 px-1 py-0.5 text-[11px] text-momo-sub"
+          >
+            {paused ? <Play size={12} /> : <Pause size={12} />}
+            {paused ? '继续轮播' : '暂停轮播'}
+          </button>
+        )}
       </div>
 
       <div className="promo-liquid-shell relative overflow-hidden">
-        <span
-          className="promo-liquid-orb promo-liquid-orb-a pointer-events-none"
-          style={{ background: `radial-gradient(circle, ${a}66, transparent 70%)` }}
-          aria-hidden
-        />
-        <span
-          className="promo-liquid-orb promo-liquid-orb-b pointer-events-none"
-          style={{ background: `radial-gradient(circle, ${b}55, transparent 68%)` }}
-          aria-hidden
-        />
-        <span className="promo-liquid-shine pointer-events-none" aria-hidden />
-        <span
-          className="promo-liquid-blob pointer-events-none"
-          style={{ background: `linear-gradient(145deg, ${a}33, ${b}22)` }}
-          aria-hidden
-        />
-
         <div className="promo-liquid-stage relative z-[2] overflow-hidden">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.button
+          <>
+            <button
               key={item.id}
               type="button"
               onClick={handleAction}
               className="relative block h-[140px] w-full overflow-hidden text-left"
-              initial={{ opacity: 0, x: 24, filter: 'blur(4px)' }}
-              animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
-              exit={{ opacity: 0, x: -24, filter: 'blur(4px)' }}
-              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
               style={{ background: item.imageUrl ? undefined : slideBg(item) }}
             >
               {item.imageUrl && (
@@ -121,6 +145,7 @@ export function HomePromoShowcase({ onNavigate, onToast }) {
                   src={item.videoSrc}
                   poster={item.videoPoster}
                   className="absolute inset-0 h-full w-full object-cover"
+                  preload="none"
                   playsInline
                   muted
                   loop
@@ -141,8 +166,8 @@ export function HomePromoShowcase({ onNavigate, onToast }) {
                   <p className="mt-0.5 line-clamp-2 text-[11px] text-white/92">{item.subtitle}</p>
                 )}
               </div>
-            </motion.button>
-          </AnimatePresence>
+            </button>
+          </>
 
           {items.length > 1 && (
             <>
@@ -172,14 +197,14 @@ export function HomePromoShowcase({ onNavigate, onToast }) {
           )}
         </div>
 
-        <div className="promo-caption-marquee-mask relative z-[2] border-t border-white/30 py-1.5">
-          <div className={`promo-marquee-track ${paused ? 'promo-marquee-paused' : ''}`}>
-            {captionTrack.map((p, i) => (
+        <div className="relative z-[2] border-t border-white/30 py-1.5">
+          <div className="promo-marquee-track">
+            {items.map((p, i) => (
               <button
                 key={`${p.id}-cap-${i}`}
                 type="button"
-                onClick={() => setIndex(i % items.length)}
-                className={`promo-caption-chip ${i % items.length === index ? 'promo-caption-chip-active' : ''}`}
+                onClick={() => selectSlide(i)}
+                className={`promo-caption-chip ${i === index ? 'promo-caption-chip-active' : ''}`}
               >
                 {p.title}
               </button>
@@ -193,9 +218,10 @@ export function HomePromoShowcase({ onNavigate, onToast }) {
               <button
                 key={p.id}
                 type="button"
-                onClick={() => setIndex(i)}
+                onClick={() => selectSlide(i)}
                 className={`promo-dot ${i === index ? 'promo-dot-active' : ''}`}
                 aria-label={`第 ${i + 1} 条`}
+                aria-pressed={i === index}
               />
             ))}
           </div>

@@ -31,7 +31,7 @@ export function FilterSheet({
               className={`flex-1 rounded-lg py-2 text-sm ${
                 filters.gender === g.id
                   ? 'glass-primary-btn'
-                  : 'border border-white/50 bg-white/35 text-momo-text backdrop-blur-md'
+                  : 'border border-white/50 bg-white/35 text-momo-text'
               }`}
             >
               {g.label}
@@ -55,7 +55,7 @@ export function FilterSheet({
                     ? 'glass-primary-btn'
                     : locked
                       ? 'border border-dashed border-white/40 bg-white/20 text-momo-sub/80'
-                      : 'border border-white/50 bg-white/35 text-momo-sub backdrop-blur-md'
+                      : 'border border-white/50 bg-white/35 text-momo-sub'
                 }`}
               >
                 {locked && <Lock className="h-3 w-3" />}
@@ -69,12 +69,12 @@ export function FilterSheet({
           <button
             type="button"
             onClick={() => onApply({ onlineOnly: !filters.onlineOnly })}
-            className={`h-7 w-12 rounded-full p-0.5 transition ${
+            className={`h-7 w-12 rounded-full p-0.5 ${
               filters.onlineOnly ? 'bg-momo' : 'bg-white/50'
             }`}
           >
             <span
-              className={`block h-6 w-6 rounded-full bg-white shadow transition ${
+              className={`block h-6 w-6 rounded-full bg-white shadow ${
                 filters.onlineOnly ? 'translate-x-5' : 'translate-x-0'
               }`}
             />

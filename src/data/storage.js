@@ -55,10 +55,11 @@ export function getInitialState() {
   }
 }
 
-export function loadState() {
+export function loadState(key = STORAGE_KEY) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(key)
     if (!raw) {
+      if (key !== STORAGE_KEY) return getInitialState()
       const legacy = localStorage.getItem('findmatch-state-v1')
       if (legacy) {
         const parsed = JSON.parse(legacy)
@@ -133,17 +134,17 @@ function normalizeParsed(parsed) {
   }
 }
 
-export function saveState(state) {
+export function saveState(state, key = STORAGE_KEY) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    localStorage.setItem(key, JSON.stringify(state))
   } catch {
     /* quota */
   }
 }
 
-export function resetState() {
+export function resetState(key = STORAGE_KEY) {
   try {
-    localStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(key)
   } catch {
     /* ignore */
   }

@@ -1,37 +1,26 @@
-import { motion } from 'framer-motion'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const HOLD_MS = 1200
 
 export function LongPressPolaroid({ onComplete, disabled }) {
-  const [progress, setProgress] = useState(0)
+  const [holding, setHolding] = useState(false)
   const timerRef = useRef(null)
-  const startRef = useRef(0)
-  const rafRef = useRef(null)
-
   const clear = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current)
-    if (rafRef.current) cancelAnimationFrame(rafRef.current)
     timerRef.current = null
-    setProgress(0)
+    setHolding(false)
   }, [])
 
-  const tick = useCallback(() => {
-    const p = Math.min(1, (Date.now() - startRef.current) / HOLD_MS)
-    setProgress(p)
-    if (p < 1) rafRef.current = requestAnimationFrame(tick)
-  }, [])
+  useEffect(() => () => clearTimeout(timerRef.current), [])
 
   const start = useCallback(() => {
-    if (disabled) return
-    startRef.current = Date.now()
-    rafRef.current = requestAnimationFrame(tick)
+    if (disabled || timerRef.current !== null) return
+    setHolding(true)
     timerRef.current = setTimeout(() => {
-      if (navigator.vibrate) navigator.vibrate([12, 40, 12])
       onComplete()
       clear()
     }, HOLD_MS)
-  }, [clear, disabled, onComplete, tick])
+  }, [clear, disabled, onComplete])
 
   const circumference = 2 * Math.PI * 38
 
@@ -58,19 +47,17 @@ export function LongPressPolaroid({ onComplete, disabled }) {
             strokeWidth="4"
             strokeLinecap="round"
             strokeDasharray={circumference}
-            strokeDashoffset={circumference * (1 - progress)}
+            strokeDashoffset={holding ? 0 : circumference}
           />
         </svg>
-        <motion.div
+        <div
           className="relative z-10 h-14 w-14 rounded-lg border border-amber/40 bg-gradient-to-br from-[#f4efe6] to-[#d4c4b0]"
-          animate={progress > 0 ? { scale: [1, 1.03, 1] } : {}}
-          transition={{ repeat: progress > 0 ? Infinity : 0, duration: 0.8 }}
         >
-          <motion.div
+          <div
             className="absolute inset-1 rounded-md border border-white/40 bg-[#1E1C1A]/10"
             style={{ boxShadow: 'inset 0 0 12px rgba(224,122,56,0.35)' }}
           />
-        </motion.div>
+        </div>
       </button>
     </div>
   )

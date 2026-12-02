@@ -12,7 +12,7 @@
 | **搜索** | 打开 [GitHub](https://github.com) 搜索 **`findmatch`** 或 **`meandyson66 findmatch`** / **`寻伴`** |
 | **直达仓库** | https://github.com/meandyson66/findmatch |
 | **下载安卓 APK** | https://github.com/meandyson66/findmatch/releases/latest →  assets 里 **`app-release.apk`** |
-| **应用内** | 「我的」→ **GitHub 下载** 或 **检查更新** |
+| **应用内** | 「我的」→ **检查更新** |
 
 更多说明见 [DOWNLOAD.md](./DOWNLOAD.md)。
 
@@ -63,3 +63,18 @@ npm run dev
 ---
 
 与 [countdown-clock](https://github.com/meandyson66/countdown-clock) 为**独立仓库**。
+## 账号注册服务
+
+使用 Node.js 24，执行 `npm run build:registration` 和 `npm run start:registration`。
+客户端在 http://127.0.0.1:4180/，首次使用管理台请到 http://127.0.0.1:4180/?admin=1 设置管理员账号。
+用独立的浏览器配置文件或无痕窗口注册普通账号，避免与管理员使用同一会话。
+数据库默认位于 `server-data/findmatch.sqlite`，包含真实账号数据，需保管和备份。
+
+对外部署时，在 Node 服务前配置 HTTPS 反向代理，将 `FINDMATCH_ORIGIN` 设为外部 HTTPS 源。
+将 `FINDMATCH_DB` 指向持久化存储，并通过服务端环境变量 `FINDMATCH_ADMIN_EMAIL` 和
+`FINDMATCH_ADMIN_PASSWORD` 初始化管理员。服务默认绑定环回地址，代理需能访问同一主机上的端口。
+新用户填写昵称、中国大陆手机号和密码即可注册，暂时无需短信验证码。已有邮箱账号和管理员继续支持邮箱登录。客户端资料、消息、照片和视频尚未接入共享数据库。
+
+构建联网安卓版时，将 `FINDMATCH_APP_ORIGIN` 设置为同一个公开 HTTPS 源，然后执行现有 Android 构建流程。
+例如 `gradle :app:assembleRelease -PfindmatchAppOrigin=https://example.com`。
+未配置地址的安装包仍用于本地演示。

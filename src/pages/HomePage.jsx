@@ -23,7 +23,7 @@ function RecommendCard({ user, onOpen }) {
     >
       <div className="relative h-36 overflow-hidden">
         {user.avatarImage ? (
-          <img src={user.avatarImage} alt="" className="h-full w-full object-cover object-top" />
+          <img loading="lazy" decoding="async" src={user.avatarImage} alt="" className="h-full w-full object-cover object-top" />
         ) : (
           <div
             className="h-full w-full"
@@ -31,7 +31,7 @@ function RecommendCard({ user, onOpen }) {
           />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
-        <span className="absolute bottom-2 left-2 rounded bg-black/35 px-1.5 py-0.5 text-[10px] text-white backdrop-blur-sm">
+        <span className="absolute bottom-2 left-2 rounded bg-black/35 px-1.5 py-0.5 text-[10px] text-white">
           {user.distanceKm}km
         </span>
         {user.online && (
@@ -59,7 +59,8 @@ function applyFilters(users, filters) {
   })
 }
 
-export function HomePage({ onOpenChat }) {
+export function HomePage({ onOpenChat, features }) {
+  const { feed, promos, recommendations, feedPublish, messages } = features
   const {
     state,
     patch,
@@ -83,7 +84,6 @@ export function HomePage({ onOpenChat }) {
   const [profileId, setProfileId] = useState(null)
   const [filterOpen, setFilterOpen] = useState(false)
   const [toast, setToast] = useState('')
-  const [refreshing, setRefreshing] = useState(false)
 
   const merged = useMemo(
     () => nearbyUsers.map((u) => getMergedUser(u)),
@@ -129,7 +129,7 @@ export function HomePage({ onOpenChat }) {
       if (chatId) {
         showToast('至尊特权：已跳过默契测试')
         patch({ tab: 'messages' })
-        setTimeout(() => onOpenChat?.(chatId), 200)
+        onOpenChat?.(chatId)
       }
       return
     }
@@ -152,17 +152,13 @@ export function HomePage({ onOpenChat }) {
     }
     if (chatId) {
       patch({ tab: 'messages' })
-      setTimeout(() => onOpenChat?.(chatId), 200)
+      onOpenChat?.(chatId)
     }
   }
 
   const doRefresh = () => {
-    setRefreshing(true)
     refreshNearby()
-    setTimeout(() => {
-      setRefreshing(false)
-      showToast('推荐列表已更新')
-    }, 600)
+    showToast('推荐列表已更新')
   }
 
   const filterActive =
@@ -174,73 +170,68 @@ export function HomePage({ onOpenChat }) {
         <div className="flex items-center justify-between gap-2">
           <AppBrand className="min-w-0 flex-1" />
           <div className="flex shrink-0 items-center gap-2">
-            <button
+            {recommendations && <button
               type="button"
               onClick={doRefresh}
-              disabled={refreshing}
               className="rounded-full p-1.5 text-momo-text active:bg-white/40 disabled:opacity-50"
               title="刷新推荐"
             >
-              <RefreshCw className={`h-5 w-5 ${refreshing ? 'animate-spin' : ''}`} />
-            </button>
+              <RefreshCw className="h-5 w-5" />
+            </button>}
             <ResetButton />
-            <button
+            {recommendations && <button
               type="button"
               onClick={() => setFilterOpen(true)}
               className={`rounded-full p-1.5 ${filterActive ? 'text-momo' : 'text-momo-text'}`}
               title="筛选"
             >
               <Filter className="h-5 w-5" strokeWidth={1.75} />
-            </button>
+            </button>}
           </div>
         </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <HomePromoShowcase
-          onNavigate={(tab) => patch({ tab })}
-          onToast={showToast}
-        />
-        {state.homeRefreshAt && (
-          <p className="mt-1 text-center text-[10px] text-momo-sub">
-            上次刷新 {formatRelative(state.homeRefreshAt)}
-          </p>
-        )}
-        <div className="mx-3 mt-2 flex items-center gap-1">
-          <Star
-            className="home-featured-title-icon h-3.5 w-3.5 text-momo"
-            strokeWidth={2.25}
-            aria-hidden
+        {promos && (
+          <HomePromoShowcase
+            onNavigate={(tab) => features[tab] !== false && patch({ tab })}
+            onToast={showToast}
           />
-          <p className="home-featured-glow-title" aria-label="精选推荐">
-            {'精选推荐'.split('').map((ch, i) => (
-              <span
-                key={`${ch}-${i}`}
-                className="home-featured-glow-char"
-                style={{ animationDelay: `${i * 0.12}s` }}
-              >
-                {ch}
-              </span>
-            ))}
-          </p>
-        </div>
-        {vipPerks.priorityExpose && (
-          <p className="mx-3 mt-2 rounded-lg border border-momo/25 bg-momo/10 px-3 py-2 text-center text-[11px] text-momo-dark">
-            钻石及以上：你的资料已在推荐位优先展示（演示）
-          </p>
         )}
-        <div className="grid grid-cols-2 gap-2 p-2">
-          {recommend.length === 0 ? (
-            <p className="glass-panel col-span-2 px-4 py-8 text-center text-sm text-momo-sub">
-              暂无推荐，试试调整筛选
-            </p>
-          ) : (
-            recommend.map((u) => (
-              <RecommendCard key={u.id} user={u} onOpen={setProfileId} />
-            ))
-          )}
-        </div>
-        <HomeFeedSection onToast={showToast} />
+        {recommendations && (
+          <>
+            {state.homeRefreshAt && (
+              <p className="mt-1 text-center text-[10px] text-momo-sub">
+                上次刷新 {formatRelative(state.homeRefreshAt)}
+              </p>
+            )}
+            <div className="mx-3 mt-2 flex items-center gap-1">
+              <Star
+                className="home-featured-title-icon h-3.5 w-3.5 text-momo"
+                strokeWidth={2.25}
+                aria-hidden
+              />
+              <p className="home-featured-glow-title">精选推荐</p>
+            </div>
+            {vipPerks.priorityExpose && (
+              <p className="mx-3 mt-2 rounded-lg border border-momo/25 bg-momo/10 px-3 py-2 text-center text-[11px] text-momo-dark">
+                钻石及以上：你的资料已在推荐位优先展示（演示）
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-2 p-2">
+              {recommend.length === 0 ? (
+                <p className="glass-panel col-span-2 px-4 py-8 text-center text-sm text-momo-sub">
+                  暂无推荐，试试调整筛选
+                </p>
+              ) : (
+                recommend.map((u) => (
+                  <RecommendCard key={u.id} user={u} onOpen={setProfileId} />
+                ))
+              )}
+            </div>
+          </>
+        )}
+        {feed && <HomeFeedSection onToast={showToast} publishEnabled={feedPublish} />}
         <HomeSiteFooter />
       </div>
 
@@ -251,7 +242,7 @@ export function HomePage({ onOpenChat }) {
       )}
 
       <FilterSheet
-        open={filterOpen}
+        open={recommendations && filterOpen}
         onClose={() => setFilterOpen(false)}
         filters={filters}
         onApply={applyHomeFilters}
@@ -265,9 +256,9 @@ export function HomePage({ onOpenChat }) {
 
       <ProfileSheet
         user={profileUser}
-        open={Boolean(profileId && profileUser)}
+        open={recommendations && Boolean(profileId && profileUser)}
         onClose={() => setProfileId(null)}
-        onGreet={() => profileUser && greet(profileUser.id)}
+        onGreet={messages ? () => profileUser && greet(profileUser.id) : undefined}
         isFollowing={profileFollowing}
         onToggleFollow={() => {
           if (!profileUser) return
@@ -278,7 +269,7 @@ export function HomePage({ onOpenChat }) {
       />
 
       <SoulQuizModal
-        open={quizOpen}
+        open={messages && quizOpen}
         profile={target}
         onClose={() => setQuizOpen(false)}
         onComplete={handleQuizComplete}

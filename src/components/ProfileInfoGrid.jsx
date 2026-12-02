@@ -58,7 +58,7 @@ function ChipSelect({ label, options, value, onChange }) {
             className={`rounded-full px-2.5 py-1 text-xs ${
               value === opt
                 ? 'glass-primary-btn'
-                : 'border border-white/50 bg-white/35 text-momo-sub backdrop-blur-md'
+                : 'border border-white/50 bg-white/35 text-momo-sub'
             }`}
           >
             {opt}

@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import {
   ChevronLeft,
   ChevronRight,
@@ -18,6 +17,8 @@ import {
   createUserFeedPost,
   loadHomeFeed,
 } from '../../data/homeFeed'
+import { savePost } from '../../data/posts'
+import { accountApi } from '../../data/accountApi'
 import { useApp } from '../../context/AppContext'
 import { isIdentityVerified } from '../../utils/identity'
 import { formatRelative } from '../../utils/formatTime'
@@ -42,19 +43,15 @@ function FeedPlazaBoundary({ board }) {
       style={{ '--feed-board-a': a, '--feed-board-b': b }}
     >
       <span className="feed-plaza-boundary-beam" aria-hidden />
-      <motion.div
+      <div
         className="feed-plaza-boundary-core"
-        initial={{ scale: 0.82, opacity: 0.6 }}
-        whileInView={{ scale: 1, opacity: 1 }}
-        viewport={{ once: true, margin: '-40px' }}
-        transition={{ type: 'spring', stiffness: 380, damping: 18 }}
       >
         <span className="feed-plaza-boundary-ring feed-plaza-boundary-ring-a" aria-hidden />
         <span className="feed-plaza-boundary-ring feed-plaza-boundary-ring-b" aria-hidden />
         <span className="feed-plaza-boundary-icon">
           <Icon className="h-5 w-5" aria-hidden />
         </span>
-      </motion.div>
+      </div>
       <span className="feed-plaza-boundary-beam" aria-hidden />
     </div>
   )
@@ -151,7 +148,7 @@ function FeedPlazaPager({ page, totalPages, totalCount, onPageChange }) {
   )
 }
 
-function FeedLiquidWindow({ board, allPosts, onToast, onCompose }) {
+function FeedLiquidWindow({ board, allPosts, onToast, onCompose, online }) {
   const [a, b] = board.frame ?? ['#3EB575', '#5B8FB9']
   const visual = BOARD_VISUAL[board.id] ?? BOARD_VISUAL.featured
   const Icon = visual.icon
@@ -225,19 +222,21 @@ function FeedLiquidWindow({ board, allPosts, onToast, onCompose }) {
         </div>
       </header>
 
-      <div className="relative z-[2] flex flex-wrap items-center gap-1 border-b border-white/30 px-2 py-2">
-        {FEED_PUBLISH_TYPES.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => onCompose?.(board, id)}
-            className="feed-compose-chip inline-flex items-center gap-0.5"
-          >
-            <Icon className="h-3 w-3" />
-            {label}
-          </button>
-        ))}
-      </div>
+      {onCompose && (
+        <div className="relative z-[2] flex flex-wrap items-center gap-1 border-b border-white/30 px-2 py-2">
+          {FEED_PUBLISH_TYPES.filter(({ id }) => !online || id !== 'voice').map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onCompose?.(board, id)}
+              className="feed-compose-chip inline-flex items-center gap-0.5"
+            >
+              <Icon className="h-3 w-3" />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="feed-plaza-list relative z-[2]">
         {posts.map((post, i) => (
@@ -261,9 +260,25 @@ function FeedLiquidWindow({ board, allPosts, onToast, onCompose }) {
   )
 }
 
-export function HomeFeedSection({ onToast }) {
+export function HomeFeedSection({ onToast, publishEnabled }) {
   const { state, openRealNameVerify } = useApp()
-  const [feedPosts, setFeedPosts] = useState(() => loadHomeFeed())
+  const online = import.meta.env.VITE_REAL_ACCOUNTS === '1'
+  const [feedPosts, setFeedPosts] = useState(() => online ? [] : loadHomeFeed())
+  const [busy, setBusy] = useState(false)
+  const refresh = () => accountApi('posts/feed').then(({ posts }) => setFeedPosts(posts))
+  useEffect(() => {
+    if (!online) return undefined
+    let active = true
+    const load = () => accountApi('posts/feed').then(({ posts }) => {
+      if (active) setFeedPosts(posts)
+    }).catch(() => {})
+    load()
+    window.addEventListener('focus', load)
+    return () => {
+      active = false
+      window.removeEventListener('focus', load)
+    }
+  }, [online])
   const [publish, setPublish] = useState(null)
 
   const byBoard = useMemo(() => {
@@ -275,7 +290,7 @@ export function HomeFeedSection({ onToast }) {
   }, [feedPosts])
 
   const requestCompose = (board, mediaType) => {
-    if (!isIdentityVerified(state.user)) {
+    if (!online && !isIdentityVerified(state.user)) {
       onToast?.('实名后可发布到交流广场')
       openRealNameVerify()
       return
@@ -283,7 +298,22 @@ export function HomeFeedSection({ onToast }) {
     setPublish({ boardId: board.id, boardLabel: board.label, mediaType })
   }
 
-  const submitPublish = (payload) => {
+  const submitPublish = async (payload) => {
+    if (!publishEnabled || busy || !publish) return
+    if (online) {
+      setBusy(true)
+      try {
+        await savePost('posts/create', { ...payload, scope: 'feed', board: publish.boardId })
+        setPublish(null)
+        onToast?.('动态已发布')
+        await refresh()
+      } catch (error) {
+        onToast?.(error.message)
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
     const entry = createUserFeedPost({
       board: publish.boardId,
       user: state.user,
@@ -301,65 +331,44 @@ export function HomeFeedSection({ onToast }) {
 
   return (
     <section className="px-3 pb-6 pt-1">
-      <motion.div
+      <div
         className="mb-3 flex items-center gap-1"
-        initial={{ opacity: 0, y: 6 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: '-40px' }}
       >
         <Sparkles className="home-plaza-title-icon h-3.5 w-3.5 text-violet-500" aria-hidden />
-        <p className="home-plaza-glow-title" aria-label="交流广场">
-          {'交流广场'.split('').map((ch, i) => (
-            <span
-              key={`${ch}-${i}`}
-              className="home-plaza-glow-char"
-              style={{ animationDelay: `${i * 0.14}s` }}
-            >
-              {ch}
-            </span>
-          ))}
-        </p>
-      </motion.div>
+        <p className="home-plaza-glow-title">交流广场</p>
+      </div>
 
-      <motion.div
+      <div
         className="feed-plaza-stack"
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: '-20px' }}
-        variants={{
-          hidden: {},
-          show: { transition: { staggerChildren: 0.08 } },
-        }}
       >
         {HOME_FEED_BOARDS.map((board, sectionIndex) => {
           const allPosts = byBoard[board.id] ?? []
           return (
-            <motion.div
+            <div
               key={board.id}
               className="feed-plaza-section"
-              variants={{
-                hidden: { opacity: 0, y: 14 },
-                show: { opacity: 1, y: 0, transition: { duration: 0.32 } },
-              }}
             >
               {sectionIndex > 0 && <FeedPlazaBoundary board={board} />}
               <FeedLiquidWindow
                 board={board}
                 allPosts={allPosts}
                 onToast={onToast}
-                onCompose={requestCompose}
+                online={online}
+                onCompose={publishEnabled ? requestCompose : undefined}
               />
-            </motion.div>
+            </div>
           )
         })}
-      </motion.div>
+      </div>
 
       <FeedPublishSheet
-        open={Boolean(publish)}
+        open={publishEnabled && Boolean(publish)}
         boardLabel={publish?.boardLabel}
         mediaType={publish?.mediaType}
         onClose={() => setPublish(null)}
         onSubmit={submitPublish}
+        online={online}
+        busy={busy}
       />
     </section>
   )

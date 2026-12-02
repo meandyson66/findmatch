@@ -54,12 +54,13 @@ export const PROMO_TYPE_META = {
   image: { label: '图片', className: 'bg-rose-500/25 text-rose-900' },
 }
 
-export function loadHomePromos() {
+export function loadHomePromos({ includeHidden = false } = {}) {
   try {
     const raw = localStorage.getItem(PROMO_STORAGE_KEY)
     if (!raw) return DEFAULT_HOME_PROMOS
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) && parsed.length ? parsed : DEFAULT_HOME_PROMOS
+    if (!Array.isArray(parsed) || !parsed.length) return DEFAULT_HOME_PROMOS
+    return includeHidden ? parsed : parsed.filter((item) => !item.hidden)
   } catch {
     return DEFAULT_HOME_PROMOS
   }

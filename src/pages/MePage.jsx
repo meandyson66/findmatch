@@ -4,7 +4,6 @@ import {
   Crown,
   Eye,
   Download,
-  Github,
   HelpCircle,
   Pencil,
   Settings,
@@ -16,6 +15,9 @@ import { MomoAvatar } from '../components/MomoAvatar'
 import { ResetButton } from '../components/ResetButton'
 import { AvatarSetupSheet } from '../components/me/AvatarSetupSheet'
 import { VipCenterSheet } from '../components/me/VipCenterSheet'
+import { accountApi } from '../data/accountApi'
+import { POST_FILE_TYPES, savePost } from '../data/posts'
+import { FeedPostBody } from '../components/home/FeedPostBody'
 import { SheetModal } from '../components/me/SheetModal'
 import { CityPickerSheet } from '../components/home/CityPickerSheet'
 import { ProfileExtraFields, ProfileInfoGrid } from '../components/ProfileInfoGrid'
@@ -25,8 +27,7 @@ import { useApp } from '../context/AppContext'
 import { VipBadge } from '../components/VipBadge'
 import { getVipPerks, getNextTier, vipProgress } from '../data/vip'
 import { isIdentityVerified } from '../utils/identity'
-import { APP_LINKS } from '../data/appLinks'
-import { getCurrentVersionLabel, openGithubReleases } from '../utils/updateCheck'
+import { getCurrentVersionLabel } from '../utils/updateCheck'
 import { formatFans, formatRelative } from '../utils/formatTime'
 
 const MENU = [
@@ -36,7 +37,6 @@ const MENU = [
   { key: 'settings', icon: Settings, label: '设置' },
   { key: 'help', icon: HelpCircle, label: '帮助与反馈' },
   { key: 'update', icon: Download, label: '检查更新' },
-  { key: 'github', icon: Github, label: 'GitHub 下载' },
 ]
 
 const TAG_POOL = ['探店', '电影', '美食', '健身', '旅行', '摄影', '音乐', '游戏']
@@ -51,10 +51,10 @@ function ToggleRow({ label, desc, on, onToggle }) {
       <button
         type="button"
         onClick={onToggle}
-        className={`h-7 w-12 shrink-0 rounded-full p-0.5 transition ${on ? 'bg-momo' : 'bg-momo-line'}`}
+        className={`h-7 w-12 shrink-0 rounded-full p-0.5 ${on ? 'bg-momo' : 'bg-momo-line'}`}
       >
         <span
-          className={`block h-6 w-6 rounded-full bg-white shadow transition ${
+          className={`block h-6 w-6 rounded-full bg-white shadow ${
             on ? 'translate-x-5' : 'translate-x-0'
           }`}
         />
@@ -91,7 +91,7 @@ function profileToForm(u) {
   }
 }
 
-export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessage }) {
+export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessage, features }) {
   const {
     state,
     updateUser,
@@ -122,6 +122,51 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [feedbackText, setFeedbackText] = useState('')
   const [momentText, setMomentText] = useState('')
+  const online = import.meta.env.VITE_REAL_ACCOUNTS === '1'
+  const [serverMoments, setServerMoments] = useState([])
+  const [momentFile, setMomentFile] = useState(null)
+  const [momentBusy, setMomentBusy] = useState(false)
+  const userMoments = online ? serverMoments : u.moments ?? []
+  const refreshMoments = () => accountApi('posts/mine').then(({ posts }) => setServerMoments(posts))
+  useEffect(() => {
+    if (online && features.moments) refreshMoments().catch(() => {})
+  }, [online, features.moments, panel])
+
+  const publishMoment = async () => {
+    if (momentBusy) return
+    if (!online) {
+      if (!addMoment(momentText)) {
+        showToast('请输入动态内容')
+        return
+      }
+    } else {
+      setMomentBusy(true)
+      try {
+        await savePost('posts/create', { scope: 'moment', content: momentText, file: momentFile })
+        await refreshMoments()
+      } catch (error) {
+        showToast(error.message)
+        return
+      } finally {
+        setMomentBusy(false)
+      }
+    }
+    setMomentText('')
+    setMomentFile(null)
+    showToast('动态已发布')
+  }
+
+  const removeMoment = async (id) => {
+    try {
+      if (online) {
+        await accountApi('posts/remove', { id })
+        setServerMoments((current) => current.filter((item) => item.id !== id))
+      } else deleteMoment(id)
+      showToast('已删除')
+    } catch (error) {
+      showToast(error.message)
+    }
+  }
   const [vipRechargeOpen, setVipRechargeOpen] = useState(false)
 
   useEffect(() => {
@@ -145,11 +190,6 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
   const openPanel = (key) => {
     if (key === 'update') {
       onCheckUpdate?.()
-      return
-    }
-    if (key === 'github') {
-      openGithubReleases()
-      showToast(`GitHub 搜索「${APP_LINKS.searchHint}」也可找到`)
       return
     }
     if (key === 'identity') {
@@ -223,7 +263,7 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
 
   const followingCount = u.following?.length ?? 0
   const fansCount = u.fans?.length ?? 0
-  const momentsCount = u.moments?.length ?? 0
+  const momentsCount = userMoments.length
 
   const greetFromViewer = (id) => {
     setPanel(null)
@@ -305,53 +345,57 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
           <ProfileInfoGrid user={u} />
         </div>
 
-        <button
-          type="button"
-          onClick={() => setVipRechargeOpen(true)}
-          className="mx-4 mt-3 w-[calc(100%-2rem)] overflow-hidden rounded-2xl border border-white/45 bg-gradient-to-r from-amber-500/25 via-white/35 to-violet-400/20 p-4 text-left shadow-glass-sm active:opacity-90"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="flex items-center gap-1 text-xs text-momo-sub">
-                <Crown className="h-3.5 w-3.5" />
-                会员充值
-              </p>
-              <p className="mt-1 text-sm font-semibold text-momo-text">
-                {vipPerks.tier.name}会员 · {u.coinBalance ?? 0} 寻伴币
-              </p>
-              {vipNext ? (
-                <p className="mt-1 text-[10px] text-momo-sub">
-                  再充 ¥{Math.max(0, vipNext.minRecharge - (u.vipTotalRecharge ?? 0))} 升
-                  {vipNext.name}
+        {features.recharge && (
+          <button
+            type="button"
+            onClick={() => setVipRechargeOpen(true)}
+            className="mx-4 mt-3 w-[calc(100%-2rem)] overflow-hidden rounded-2xl border border-white/45 bg-gradient-to-r from-amber-500/25 via-white/35 to-violet-400/20 p-4 text-left shadow-glass-sm active:opacity-90"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="flex items-center gap-1 text-xs text-momo-sub">
+                  <Crown className="h-3.5 w-3.5" />
+                  会员充值
                 </p>
-              ) : (
-                <p className="mt-1 text-[10px] text-momo-sub">已满级特权</p>
-              )}
+                <p className="mt-1 text-sm font-semibold text-momo-text">
+                  {vipPerks.tier.name}会员 · {u.coinBalance ?? 0} 寻伴币
+                </p>
+                {vipNext ? (
+                  <p className="mt-1 text-[10px] text-momo-sub">
+                    再充 ¥{Math.max(0, vipNext.minRecharge - (u.vipTotalRecharge ?? 0))} 升
+                    {vipNext.name}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[10px] text-momo-sub">已满级特权</p>
+                )}
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 text-momo-sub" />
             </div>
-            <ChevronRight className="h-5 w-5 shrink-0 text-momo-sub" />
-          </div>
-          {vipNext && (
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/40">
-              <div
-                className="h-full rounded-full bg-momo"
-                style={{ width: `${Math.round(vipProgress(u.vipTotalRecharge ?? 0) * 100)}%` }}
-              />
-            </div>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => patch({ tab: 'vip' })}
-          className="mx-4 mt-2 w-[calc(100%-2rem)] py-2 text-center text-[11px] text-momo-sub active:text-momo"
-        >
-          看看平台会员嘉宾
-        </button>
+            {vipNext && (
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/40">
+                <div
+                  className="h-full rounded-full bg-momo"
+                  style={{ width: `${Math.round(vipProgress(u.vipTotalRecharge ?? 0) * 100)}%` }}
+                />
+              </div>
+            )}
+          </button>
+        )}
+        {features.vip && (
+          <button
+            type="button"
+            onClick={() => patch({ tab: 'vip' })}
+            className="mx-4 mt-2 w-[calc(100%-2rem)] py-2 text-center text-[11px] text-momo-sub active:text-momo"
+          >
+            看看平台会员嘉宾
+          </button>
+        )}
 
         <div className="glass-panel mx-4 mt-4 flex py-4">
           {[
             { key: 'following', n: followingCount, label: '关注' },
             { key: 'fans', n: formatFans(fansCount), label: '粉丝' },
-            { key: 'moments', n: momentsCount, label: '动态' },
+            ...(features.moments ? [{ key: 'moments', n: momentsCount, label: '动态' }] : []),
           ].map((item) => (
             <button
               key={item.label}
@@ -379,7 +423,7 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
           >
             <span className="text-sm text-momo-text">兴趣标签</span>
             <ChevronRight
-              className={`h-4 w-4 text-momo-sub transition ${editingTags ? 'rotate-90' : ''}`}
+              className={`h-4 w-4 text-momo-sub ${editingTags ? 'rotate-90' : ''}`}
             />
           </button>
           {editingTags && (
@@ -393,7 +437,7 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
                     className={`rounded-full px-3 py-1 text-xs ${
                       draftTags.includes(tag)
                         ? 'glass-primary-btn'
-                        : 'border border-white/50 bg-white/35 text-momo-sub backdrop-blur-md'
+                        : 'border border-white/50 bg-white/35 text-momo-sub'
                     }`}
                   >
                     {tag}
@@ -412,7 +456,7 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
         </div>
 
         <div className="glass-panel mx-4 mt-3 overflow-hidden">
-          {MENU.map(({ key, icon: Icon, label }) => (
+          {MENU.filter(({ key }) => (key !== 'viewers' || features.profileViews) && (key !== 'help' || features.feedback)).map(({ key, icon: Icon, label }) => (
             <button
               key={key}
               type="button"
@@ -489,7 +533,7 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
                   className={`flex-1 rounded-lg py-2 text-sm ${
                     editForm.gender === g
                       ? 'glass-primary-btn'
-                      : 'border border-white/50 bg-white/35 text-momo-text backdrop-blur-md'
+                      : 'border border-white/50 bg-white/35 text-momo-text'
                   }`}
                 >
                   {g}
@@ -521,10 +565,10 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
         </div>
       </SheetModal>
 
-      <SheetModal open={panel === 'viewers'} title="谁看过我" onClose={() => setPanel(null)} tall>
+      <SheetModal open={features.profileViews && panel === 'viewers'} title="谁看过我" onClose={() => setPanel(null)} tall>
         <p className="border-b border-white/40 px-4 py-2 text-[11px] text-momo-sub">
           {vipPerks.viewerShow < 999
-            ? `普通会员仅展示最近 ${vipPerks.viewerShow} 条，升级可看全部`
+            ? `普通会员仅展示最近 ${vipPerks.viewerShow} 条${features.recharge ? '，升级可看全部' : ''}`
             : '已解锁全部访客记录'}
         </p>
         <div className="divide-y divide-white/40">
@@ -550,18 +594,20 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
                       <p className="text-sm font-medium text-momo-text">{person.nickname}</p>
                       <p className="text-xs text-momo-sub">{formatRelative(row.at)} 看过你</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => greetFromViewer(person.id)}
-                      className="glass-primary-btn rounded-md px-3 py-1 text-xs"
-                    >
-                      打招呼
-                    </button>
+                    {features.messages && (
+                      <button
+                        type="button"
+                        onClick={() => greetFromViewer(person.id)}
+                        className="glass-primary-btn rounded-md px-3 py-1 text-xs"
+                      >
+                        打招呼
+                      </button>
+                    )}
                   </div>
                 )
               })
           )}
-          {vipPerks.viewerShow < (u.profileViews ?? []).length && (
+          {features.recharge && vipPerks.viewerShow < (u.profileViews ?? []).length && (
             <button
               type="button"
               onClick={() => {
@@ -580,14 +626,6 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
         <p className="border-b border-white/45 px-4 py-2.5 text-[11px] text-momo-sub">
           当前版本 {getCurrentVersionLabel()}
         </p>
-        <button
-          type="button"
-          onClick={() => openGithubReleases()}
-          className="flex w-full items-center justify-between border-b border-white/45 px-4 py-3 text-left active:bg-white/35"
-        >
-          <span className="text-sm text-momo-text">从 GitHub 下载 APK</span>
-          <span className="text-[10px] text-momo-sub">搜索 {APP_LINKS.searchHint}</span>
-        </button>
         <div className="py-1">
           <ToggleRow
             label="新消息通知"
@@ -621,23 +659,25 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
               <p className="text-sm text-momo-text">隐身访问</p>
               <p className="text-[11px] text-momo-sub">
                 至尊会员专属 ·{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPanel(null)
-                    setVipRechargeOpen(true)
-                  }}
-                  className="text-momo underline"
-                >
-                  去升级
-                </button>
+                {features.recharge && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPanel(null)
+                      setVipRechargeOpen(true)
+                    }}
+                    className="text-momo underline"
+                  >
+                    去升级
+                  </button>
+                )}
               </p>
             </div>
           )}
         </div>
       </SheetModal>
 
-      <SheetModal open={panel === 'help'} title="帮助与反馈" onClose={() => setPanel(null)} tall>
+      <SheetModal open={features.feedback && panel === 'help'} title="帮助与反馈" onClose={() => setPanel(null)} tall>
         <div className="px-4 py-3">
           <textarea
             value={feedbackText}
@@ -692,7 +732,7 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
                     toggleFollow(id)
                     showToast('已取消关注')
                   }}
-                  className="rounded-md border border-white/50 bg-white/35 px-3 py-1 text-xs text-momo-sub backdrop-blur-md"
+                  className="rounded-md border border-white/50 bg-white/35 px-3 py-1 text-xs text-momo-sub"
                 >
                   取消关注
                 </button>
@@ -745,7 +785,7 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
                   }}
                   className={`rounded-md px-3 py-1 text-xs ${
                     followed
-                      ? 'border border-white/50 bg-white/35 text-momo-sub backdrop-blur-md'
+                      ? 'border border-white/50 bg-white/35 text-momo-sub'
                       : 'glass-primary-btn'
                   }`}
                 >
@@ -757,7 +797,7 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
         </div>
       </SheetModal>
 
-      <SheetModal open={panel === 'moments'} title="我的动态" onClose={() => setPanel(null)} tall>
+      <SheetModal open={features.moments && panel === 'moments'} title="我的动态" onClose={() => setPanel(null)} tall>
         <div className="px-4 py-3">
           <textarea
             value={momentText}
@@ -767,30 +807,33 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
             maxLength={120}
             className="w-full resize-none rounded-lg glass-input px-3 py-2 text-sm outline-none focus:border-momo"
           />
+          {online && (
+            <label className="mt-2 block text-xs text-momo-sub">
+              添加图片或视频
+              <input type="file" accept={POST_FILE_TYPES} className="mt-1 block w-full" onChange={(event) => {
+                setMomentFile(event.target.files?.[0] ?? null)
+                event.target.value = ''
+              }} />
+              {momentFile && <span>{momentFile.name} · <button type="button" onClick={() => setMomentFile(null)}>移除附件</button></span>}
+            </label>
+          )}
           <button
             type="button"
-            onClick={() => {
-              if (addMoment(momentText)) {
-                setMomentText('')
-                showToast('动态已发布')
-              } else showToast('请输入动态内容')
-            }}
+            disabled={momentBusy}
+            onClick={publishMoment}
             className="glass-primary-btn mt-2 w-full rounded-lg py-2 text-sm font-medium"
           >
             发布动态
           </button>
           <ul className="mt-4 space-y-3">
-            {(u.moments ?? []).map((m) => (
+            {userMoments.map((m) => (
               <li key={m.id} className="glass-panel-sm px-3 py-3">
-                <p className="text-sm text-momo-text">{m.text}</p>
+                {online ? <FeedPostBody post={m} textClass="text-momo-text" expanded /> : <p className="text-sm text-momo-text">{m.text}</p>}
                 <div className="mt-2 flex items-center justify-between">
-                  <span className="text-[11px] text-momo-sub">{formatRelative(m.at)}</span>
+                  <span className="text-[11px] text-momo-sub">{formatRelative(m.createdAt ?? m.at)}</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      deleteMoment(m.id)
-                      showToast('已删除')
-                    }}
+                    onClick={() => removeMoment(m.id)}
                     className="text-[11px] text-red-500"
                   >
                     删除
@@ -821,7 +864,7 @@ export function MePage({ onOpenChat, onCheckUpdate, updateChecking, updateMessag
       />
 
       <VipCenterSheet
-        open={vipRechargeOpen}
+        open={features.recharge && vipRechargeOpen}
         onClose={() => setVipRechargeOpen(false)}
         totalRecharge={u.vipTotalRecharge ?? 0}
         coinBalance={u.coinBalance ?? 0}

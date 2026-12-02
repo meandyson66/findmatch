@@ -13,13 +13,14 @@ const appVersion = JSON.parse(
 export default defineConfig(({ mode }) => {
   let base = process.env.VITE_BASE
   if (!base) {
-    if (mode === 'pages') base = '/findmatch/'
+    if (mode === 'registration') base = '/'
+    else if (mode === 'pages') base = '/findmatch/'
     else if (mode === 'android') base = './'
     else base = mode === 'production' ? './' : '/'
   }
 
   const outDir =
-    mode === 'android' ? 'dist-android' : mode === 'pages' ? 'dist' : 'dist'
+    mode === 'android' ? 'dist-android' : mode === 'registration' ? 'dist-registration' : 'dist'
 
   return {
     root,

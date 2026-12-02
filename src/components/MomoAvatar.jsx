@@ -15,7 +15,7 @@ export function MomoAvatar({
       style={{ width: size, height: size }}
     >
       <div
-        className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl border border-white/45 font-semibold text-white shadow-glass-sm backdrop-blur-sm"
+        className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl border border-white/45 font-semibold text-white shadow-glass-sm"
         style={
           imageUrl
             ? undefined
@@ -26,7 +26,7 @@ export function MomoAvatar({
         }
       >
         {imageUrl ? (
-          <img src={imageUrl} alt="" className="h-full w-full object-cover object-top" />
+          <img loading="lazy" decoding="async" src={imageUrl} alt="" className="h-full w-full object-cover object-top" />
         ) : emoji ? (
           emoji
         ) : (

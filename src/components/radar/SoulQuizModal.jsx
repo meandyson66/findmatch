@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { SOUL_QUESTIONS } from '../../data/mockData'
@@ -37,20 +36,14 @@ export function SoulQuizModal({ open, profile, onClose, onComplete, minMatch = 2
   }
 
   return (
-    <AnimatePresence>
+    <>
       {open && profile && q && (
-        <motion.div
+        <div
           className="glass-scrim absolute inset-0 z-50 flex items-end justify-center"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
           onClick={resetAndClose}
         >
-          <motion.div
+          <div
             className="glass-sheet w-full max-w-sm p-4 pb-8"
-            initial={{ y: 80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 60, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-start justify-between">
@@ -81,17 +74,15 @@ export function SoulQuizModal({ open, profile, onClose, onComplete, minMatch = 2
               ))}
             </div>
             {reveal && (
-              <motion.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
+              <p
                 className="mt-3 text-center text-xs text-momo"
               >
                 {answers[q.id] === q.partnerPick ? '默契 +1' : '继续下一题~'}
-              </motion.p>
+              </p>
             )}
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
-    </AnimatePresence>
+    </>
   )
 }

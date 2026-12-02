@@ -3,21 +3,11 @@ import { Mic, Pause, Play } from 'lucide-react'
 
 function FeedVoiceChip({ durationSec = 3, accent = '#3EB575' }) {
   const [playing, setPlaying] = useState(false)
-  const [bars, setBars] = useState(() => Array(12).fill(0.35))
 
   useEffect(() => {
-    if (!playing) {
-      setBars(Array(12).fill(0.25))
-      return undefined
-    }
-    const tick = setInterval(() => {
-      setBars(Array.from({ length: 12 }, () => 0.15 + Math.random() * 0.85))
-    }, 110)
+    if (!playing) return undefined
     const stop = setTimeout(() => setPlaying(false), (durationSec ?? 3) * 1000)
-    return () => {
-      clearInterval(tick)
-      clearTimeout(stop)
-    }
+    return () => clearTimeout(stop)
   }, [playing, durationSec])
 
   return (
@@ -27,7 +17,7 @@ function FeedVoiceChip({ durationSec = 3, accent = '#3EB575' }) {
         e.stopPropagation()
         setPlaying((p) => !p)
       }}
-      className="mt-2 flex w-full items-center gap-2 rounded-xl border border-white/45 bg-black/20 px-2.5 py-2 text-left backdrop-blur-sm"
+      className="mt-2 flex w-full items-center gap-2 rounded-xl border border-white/45 bg-black/20 px-2.5 py-2 text-left"
     >
       <span
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white"
@@ -36,11 +26,11 @@ function FeedVoiceChip({ durationSec = 3, accent = '#3EB575' }) {
         {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 pl-0.5" />}
       </span>
       <div className="flex min-w-0 flex-1 items-end gap-0.5">
-        {bars.map((h, i) => (
+        {Array.from({ length: 12 }, (_, i) => (
           <span
             key={i}
             className="w-1 rounded-full bg-white/85"
-            style={{ height: `${6 + h * 18}px` }}
+            style={{ height: playing ? 10 + (i % 4) * 4 : 10 }}
           />
         ))}
       </div>
@@ -50,7 +40,7 @@ function FeedVoiceChip({ durationSec = 3, accent = '#3EB575' }) {
   )
 }
 
-export function FeedPostBody({ post, compact, expanded }) {
+export function FeedPostBody({ post, compact, expanded, textClass = 'text-white/95' }) {
   const type = post.mediaType ?? 'text'
   const lineClamp = expanded ? '' : compact ? 'line-clamp-2' : 'line-clamp-3'
   const mediaH = expanded ? 'max-h-44' : 'max-h-28'
@@ -58,7 +48,7 @@ export function FeedPostBody({ post, compact, expanded }) {
   return (
     <>
       {type === 'image' && post.mediaUrl && (
-        <img
+        <img loading="lazy" decoding="async"
           src={post.mediaUrl}
           alt=""
           className={`mt-2 w-full rounded-lg border border-white/35 object-cover ${mediaH}`}
@@ -86,7 +76,7 @@ export function FeedPostBody({ post, compact, expanded }) {
       )}
       {(type === 'text' || post.content) && (
         <p
-          className={`mt-1 ${lineClamp} text-[13px] leading-relaxed text-white/95 ${expanded ? 'whitespace-pre-wrap' : ''}`}
+          className={`mt-1 ${lineClamp} text-[13px] leading-relaxed ${textClass} ${expanded ? 'whitespace-pre-wrap' : ''}`}
         >
           {post.content}
         </p>
@@ -100,7 +90,7 @@ function motionlessVideoPoster({ post }) {
   return (
     <div className="relative max-h-28 w-full bg-black/25">
       {poster ? (
-        <img src={poster} alt="" className="max-h-28 w-full object-cover opacity-90" />
+        <img loading="lazy" decoding="async" src={poster} alt="" className="max-h-28 w-full object-cover opacity-90" />
       ) : (
         <div className="flex h-24 items-center justify-center text-xs text-white/80">演示视频</div>
       )}

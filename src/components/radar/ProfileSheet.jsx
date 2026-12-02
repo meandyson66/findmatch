@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { MapPin, Zap } from 'lucide-react'
 import { AvatarGlow } from '../AvatarGlow'
 
@@ -6,11 +5,8 @@ export function ProfileSheet({ profile, unlocked, onConnect, onOpenChat }) {
   if (!profile) return null
 
   return (
-    <motion.div
+    <div
       className="glass-card mx-4 mb-2 rounded-2xl p-4 shadow-neon"
-      initial={{ y: 120, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      exit={{ y: 100, opacity: 0 }}
     >
       <div className="flex gap-3">
         <AvatarGlow nickname={profile.nickname} accent={profile.accent} size={64} blur={profile.blur} />
@@ -50,6 +46,6 @@ export function ProfileSheet({ profile, unlocked, onConnect, onOpenChat }) {
           发起同频连线
         </button>
       )}
-    </motion.div>
+    </div>
   )
 }

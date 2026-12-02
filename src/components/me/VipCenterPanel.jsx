@@ -32,7 +32,7 @@ export function VipCenterPanel({
 
   return (
     <div className={`pb-4 ${className}`}>
-      <div className="mx-4 overflow-hidden rounded-2xl border border-white/40 bg-gradient-to-br from-amber-500/35 via-white/30 to-violet-500/25 p-4 shadow-glass-sm backdrop-blur-md">
+      <div className="mx-4 overflow-hidden rounded-2xl border border-white/40 bg-gradient-to-br from-amber-500/35 via-white/30 to-violet-500/25 p-4 shadow-glass-sm">
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="flex items-center gap-1.5 text-xs text-momo-sub">
@@ -59,7 +59,7 @@ export function VipCenterPanel({
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/40">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-momo transition-all"
+                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-momo"
                 style={{ width: `${Math.round(progress * 100)}%` }}
               />
             </div>
@@ -89,7 +89,7 @@ export function VipCenterPanel({
             key={pkg.id}
             type="button"
             onClick={() => setPicked(pkg.id)}
-            className={`relative rounded-xl border px-3 py-3 text-left transition ${
+            className={`relative rounded-xl border px-3 py-3 text-left ${
               picked === pkg.id
                 ? 'border-momo/60 bg-momo/15 shadow-glass-sm'
                 : 'border-white/50 bg-white/30'

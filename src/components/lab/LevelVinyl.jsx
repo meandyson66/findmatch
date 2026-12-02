@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { Check, Disc3 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -75,21 +74,19 @@ export function LevelVinyl({ partner, done, picks, onComplete, locked }) {
           </button>
         </div>
       ) : (
-        <motion.div className="flex gap-3 p-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          <motion.div
+        <div className="flex gap-3 p-3">
+          <div
             className="relative h-20 w-20 shrink-0 rounded-full border-2 border-parchment/20 bg-gradient-to-br from-charcoal to-walnut flex items-center justify-center"
-            animate={{ rotate: 360 }}
-            transition={{ repeat: Infinity, duration: 8, ease: 'linear' }}
           >
             <Disc3 className="h-10 w-10 text-amber/80" />
             <div className="absolute inset-2 rounded-full border border-amber/30" />
-          </motion.div>
+          </div>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] text-ice-blue">纪念票根 · 双人封面</p>
             <p className="mt-1 text-xs leading-relaxed text-parchment">{partner.level2.review}</p>
             <p className="mt-1 text-[10px] text-amber">照片 75%</p>
           </div>
-        </motion.div>
+        </div>
       )}
     </section>
   )

@@ -1,0 +1,28 @@
+.fm-account-surface { min-height: 100%; background: #f5f7fb; color: #15243b; }
+.fm-account-entry { display: grid; align-items: center; justify-items: center; padding: 16px; }
+.fm-account-panel { width: min(100%, 430px); }
+.fm-account-panel h1, .fm-real-admin h1 { font-size: 24px; font-weight: 700; }
+.fm-account-panel a { display: block; margin-top: 8px; color: #245a9a; }
+.fm-account-form, .fm-account-form label { display: grid; gap: 6px; }
+.fm-account-form { margin-top: 16px; gap: 12px; }
+.fm-account-form label { font-size: 13px; }
+.fm-account-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #13243d; color: #fff; padding: 8px 15px; font-size: 13px; }
+.fm-account-bar button { border: 1px solid #a9b8ce; border-radius: 6px; padding: 4px 8px; }
+.fm-account-client { display: flex; height: 100%; flex-direction: column; }
+.fm-account-app { min-height: 0; flex: 1; }
+.fm-account-app > div { height: 100%; }
+.fm-account-app > div > div { max-height: 100%; }
+.fm-real-admin { display: grid; gap: 14px; max-width: 1050px; margin: 0 auto; padding: 18px; }
+.fm-account-surface [role="alert"] { color: #9f1239; }
+
+.fm-account-demo { background: #203754; color: #fff; padding: 5px 15px; font-size: 12px; }
+
+.fm-account-admin {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+.fm-account-admin > .fm-admin {
+  flex: 1;
+  min-height: 0;
+}

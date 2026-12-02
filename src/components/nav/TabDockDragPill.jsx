@@ -1,6 +1,4 @@
-import { animate, motion, useMotionValue } from 'framer-motion'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { MAIN_TAB_IDS, TAB_ACCENT, tabIndex } from './tabConfig'
 
 const slideSpring = { type: 'spring', stiffness: 175, damping: 12, mass: 1.18 }
 const landSpring = { type: 'spring', stiffness: 290, damping: 9, mass: 1.05 }
@@ -18,10 +16,10 @@ function pillMetricsForCell(cellW, cellH) {
   return { width, height }
 }
 
-function readDockLayout(rowEl, itemRefs, activeIndex) {
+function readDockLayout(rowEl, itemRefs, activeIndex, tabs) {
   const activeLi = itemRefs.current[activeIndex]
   const firstLi = itemRefs.current[0]
-  const lastLi = itemRefs.current[MAIN_TAB_IDS.length - 1]
+  const lastLi = itemRefs.current[tabs.length - 1]
   if (!rowEl || !activeLi || !firstLi || !lastLi) return null
 
   const rowRect = rowEl.getBoundingClientRect()
@@ -49,7 +47,7 @@ function readDockLayout(rowEl, itemRefs, activeIndex) {
   const minHitLeft = minLeft - hitPadX
   const maxHitLeft = maxLeft - hitPadX
 
-  const centers = MAIN_TAB_IDS.map((_, i) => {
+  const centers = tabs.map((_, i) => {
     const el = itemRefs.current[i]
     if (!el) return 0
     const r = el.getBoundingClientRect()
@@ -71,12 +69,8 @@ function readDockLayout(rowEl, itemRefs, activeIndex) {
   }
 }
 
-function pickIndexFromCenter(rowEl, pillEl, layout) {
-  if (!rowEl || !pillEl || !layout) return null
-  const rowRect = rowEl.getBoundingClientRect()
-  const pillRect = pillEl.getBoundingClientRect()
-  const cx = pillRect.left - rowRect.left + pillRect.width / 2
-
+function pickIndexFromCenter(layout, offset) {
+  const cx = layout.hitLeft + layout.hitWidth / 2 + offset
   let best = 0
   let bestDist = Infinity
   layout.centers.forEach((center, i) => {
@@ -90,6 +84,7 @@ function pickIndexFromCenter(rowEl, pillEl, layout) {
 }
 
 export function useTabDockDrag({
+  tabs,
   rowRef,
   itemRefs,
   committedId,
@@ -102,21 +97,26 @@ export function useTabDockDrag({
   const sessionRef = useRef(null)
   const committedIdRef = useRef(committedId)
   const [layout, setLayout] = useState(null)
-  const [dragging, setDragging] = useState(false)
-  const offsetX = useMotionValue(0)
+  const offsetX = useRef(0)
+  const movePill = useCallback((x) => {
+    offsetX.current = x
+    if (dragLayerRef.current) {
+      dragLayerRef.current.style.transform = x ? `translateX(${x}px)` : ''
+    }
+  }, [])
 
   committedIdRef.current = committedId
-  const committedIndex = tabIndex(committedId)
+  const committedIndex = tabs.findIndex(({ id }) => id === committedId)
 
   const measure = useCallback(() => {
     const row = rowRef.current
     if (!row) return
-    const next = readDockLayout(row, itemRefs, tabIndex(committedIdRef.current))
+    const next = readDockLayout(row, itemRefs, tabs.findIndex(({ id }) => id === committedIdRef.current), tabs)
     if (next) {
       layoutRef.current = next
       setLayout(next)
     }
-  }, [itemRefs, rowRef])
+  }, [itemRefs, rowRef, tabs])
 
   useLayoutEffect(() => {
     measure()
@@ -128,32 +128,27 @@ export function useTabDockDrag({
   }, [measure, rowRef, committedIndex])
 
   useEffect(() => {
-    offsetX.set(0)
-    measure()
-  }, [committedId, measure, offsetX])
+    movePill(0)
+  }, [committedId, movePill])
 
   const previewAtPointer = useCallback(() => {
-    const row = rowRef.current
-    const layer = dragLayerRef.current
-    const L = layoutRef.current
-    if (!row || !layer || !L) return
-    const idx = pickIndexFromCenter(row, layer, L)
-    const id = MAIN_TAB_IDS[idx]
+    const layout = layoutRef.current
+    if (!layout) return
+    const idx = pickIndexFromCenter(layout, offsetX.current)
+    const id = tabs[idx]?.id
     if (id) onDragPreview?.(id)
-  }, [onDragPreview, rowRef])
+  }, [onDragPreview, tabs])
 
   const commitFromDrag = useCallback(() => {
-    const row = rowRef.current
-    const layer = dragLayerRef.current
-    const L = layoutRef.current
-    if (!row || !layer || !L) return
-    const idx = pickIndexFromCenter(row, layer, L)
+    const layout = layoutRef.current
+    if (!layout) return
+    const idx = pickIndexFromCenter(layout, offsetX.current)
     onDragPreview?.(null)
-    const nextId = MAIN_TAB_IDS[idx]
+    const nextId = tabs[idx]?.id
     const committed = committedIdRef.current
     if (nextId && nextId !== committed) onSelect(nextId)
-    animate(offsetX, 0, settleSpring)
-  }, [offsetX, onDragPreview, onSelect, rowRef])
+    movePill(0)
+  }, [movePill, onDragPreview, onSelect, tabs])
 
   const armSession = useCallback(
     (clientX, clientY) => {
@@ -161,7 +156,7 @@ export function useTabDockDrag({
       sessionRef.current = {
         startX: clientX,
         startY: clientY,
-        baseX: offsetX.get(),
+        baseX: offsetX.current,
         dragging: false,
       }
 
@@ -180,11 +175,10 @@ export function useTabDockDrag({
         if (!session.dragging) {
           if (Math.abs(dx) < DRAG_THRESHOLD_PX) return
           session.dragging = true
-          setDragging(true)
         }
 
         const totalX = clientX - session.startX + session.baseX
-        offsetX.set(clampDrag(totalX))
+        movePill(clampDrag(totalX))
         e?.preventDefault?.()
         previewAtPointer()
       }
@@ -201,7 +195,6 @@ export function useTabDockDrag({
         if (!session) return
         const wasDrag = session.dragging
         sessionRef.current = null
-        setDragging(false)
         if (wasDrag) {
           e?.preventDefault?.()
           suppressClickRef.current = true
@@ -225,7 +218,7 @@ export function useTabDockDrag({
       window.addEventListener('touchend', endTouch)
       window.addEventListener('touchcancel', endTouch)
     },
-    [commitFromDrag, offsetX, previewAtPointer, suppressClickRef]
+    [commitFromDrag, movePill, previewAtPointer, suppressClickRef]
   )
 
   const bindActiveDrag = useCallback(() => {
@@ -254,31 +247,17 @@ export function useTabDockDrag({
   return {
     dragLayerRef,
     layout,
-    dragging,
-    offsetX,
     bindActiveDrag,
     onDropletPointerDown,
   }
 }
 
-export function TabDockDragPill({ visualId, committedId, drag }) {
-  const [landTick, setLandTick] = useState(0)
-  const landMounted = useRef(false)
-  const { dragLayerRef, layout, dragging, offsetX, onDropletPointerDown } = drag
-  const accent = TAB_ACCENT[visualId] ?? TAB_ACCENT.home
-
-  useEffect(() => {
-    if (!landMounted.current) {
-      landMounted.current = true
-      return
-    }
-    setLandTick((n) => n + 1)
-  }, [committedId])
-
+export function TabDockDragPill({ drag }) {
+  const { dragLayerRef, layout, onDropletPointerDown } = drag
   if (!layout) return null
 
   return (
-    <motion.div
+    <div
       ref={dragLayerRef}
       className="tab-dock-pill-drag-layer tab-dock-pill-draggable pointer-events-auto absolute z-[4]"
       style={{
@@ -286,39 +265,21 @@ export function TabDockDragPill({ visualId, committedId, drag }) {
         top: layout.hitTop,
         width: layout.hitWidth,
         height: layout.hitHeight,
-        x: offsetX,
         touchAction: 'none',
       }}
-      animate={{
-        left: layout.hitLeft,
-        top: layout.hitTop,
-        width: layout.hitWidth,
-        height: layout.hitHeight,
-      }}
-      transition={slideSpring}
       onPointerDown={onDropletPointerDown}
       aria-label="拖动水滴切换页面"
       role="slider"
     >
-      <motion.div
-        key={`dock-land-${landTick}`}
+      <div
         className="tab-dock-pill tab-dock-pill-droplet tab-dock-pill-visual pointer-events-none"
         style={{
           width: layout.width,
           height: layout.height,
           flexShrink: 0,
-          boxShadow: dragging
-            ? `0 18px 40px rgba(${accent.glow},0.22), inset 0 2px 0 rgba(255,255,255,0.9), inset 0 -12px 24px rgba(255,255,255,0.45)`
-            : `0 14px 36px rgba(${accent.glow},0.18), inset 0 2px 0 rgba(255,255,255,0.88), inset 0 -10px 20px rgba(255,255,255,0.38)`,
         }}
-        initial={{ scaleX: 1.28, scaleY: 0.74 }}
-        animate={{
-          scaleX: dragging ? 1.2 : 1,
-          scaleY: dragging ? 0.8 : 1,
-        }}
-        transition={landSpring}
         aria-hidden
       />
-    </motion.div>
+    </div>
   )
 }

@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { COFFEE_VOUCHER } from '../../data/mockData'
 
@@ -34,11 +33,9 @@ export function CoffeeVoucher() {
 
   return (
     <button type="button" onClick={() => setFlipped((f) => !f)} className="w-full perspective-[800px]">
-      <motion.div
+      <div
         className="relative min-h-[200px] w-full"
-        animate={{ rotateY: flipped ? 180 : 0 }}
-        transition={{ duration: 0.55 }}
-        style={{ transformStyle: 'preserve-3d' }}
+        style={{ transformStyle: 'preserve-3d', transform: flipped ? 'rotateY(180deg)' : undefined }}
       >
         <div
           className="absolute inset-0 rounded-xl border border-amber/50 bg-gradient-to-br from-amber/20 to-walnut p-4 text-left backface-hidden"
@@ -47,13 +44,11 @@ export function CoffeeVoucher() {
           <p className="text-xs text-amber">一键奔现</p>
           <h3 className="mt-1 text-base text-parchment">精品咖啡双人核销券</h3>
           <p className="mt-2 text-[11px] text-warm-gray">点击翻转查看二维码与门店</p>
-          <motion.div
+          <div
             className="mt-3 inline-block rounded-full border border-amber/40 px-3 py-1 text-[10px] text-amber"
-            animate={{ opacity: [0.6, 1, 0.6] }}
-            transition={{ repeat: Infinity, duration: 2 }}
           >
             轻触翻转
-          </motion.div>
+          </div>
         </div>
         <div
           className="absolute inset-0 rounded-xl border border-border-warm bg-charcoal p-4 text-left"
@@ -65,7 +60,7 @@ export function CoffeeVoucher() {
           <p className="text-[11px] text-warm-gray">营业 {COFFEE_VOUCHER.hours}</p>
           <p className="mt-1 font-mono text-[10px] text-ice-blue">{COFFEE_VOUCHER.code}</p>
         </div>
-      </motion.div>
+      </div>
     </button>
   )
 }
